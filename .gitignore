@@ -1,0 +1,29 @@
+# Swift / Xcode / macOS
+.build/
+build/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+.DS_Store
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend build caches (frontend/dist is tracked so mac_cleaner runs without Node)
+node_modules/
+.vite/
+npm-debug.log*
+
+# Local runtime databases / user data
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+.env
