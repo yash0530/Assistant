@@ -27,6 +27,7 @@ public struct AssistantRootView: View {
     @ObservedObject public var cleanerStore: MacCleanerStore
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var isHoveringTrashEmpty = false
 
     public init(
         navState: AssistantNavigationState,
@@ -47,9 +48,7 @@ public struct AssistantRootView: View {
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(navState.selectedRoute.title)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                toolbarActions
-            }
+            toolbarContent
         }
         .sheet(item: $cleanerStore.activeSheet) { sheet in
             CleanerSheetHostView(store: cleanerStore, sheet: sheet)
@@ -66,65 +65,36 @@ public struct AssistantRootView: View {
         }
     }
 
-    // MARK: - Unified Liquid Glass Sidebar
+    // MARK: - Native Floating Liquid Glass Sidebar
 
     private var sidebar: some View {
         List(selection: Binding<AssistantRoute?>(
             get: { navState.selectedRoute },
             set: { if let route = $0 { navState.selectedRoute = route } }
         )) {
-            sidebarBrandHeader
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 10, trailing: 6))
-
             Section("AI Telemetry") {
                 NavigationLink(value: AssistantRoute.usage) {
-                    Label {
-                        HStack {
-                            Text("Usage & ROI")
-                            Spacer()
-                            if usageViewModel.report != nil {
-                                Text(UsageFormatters.formatUSD(usageViewModel.kpis.metrics.valueUSD))
-                                    .font(AssistantTheme.Typography.monoCaption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: "chart.bar.xaxis")
-                            .foregroundStyle(AssistantTheme.Colors.aiUsageAccent)
-                    }
+                    Label("Usage & ROI", systemImage: "chart.bar.xaxis")
+                        .badge(usageBadgeText)
                 }
             }
 
             Section("Mac Cleaner") {
                 NavigationLink(value: AssistantRoute.cleanerOverview) {
-                    Label {
-                        HStack {
-                            Text("Disk Overview")
-                            Spacer()
-                            if let free = cleanerStore.disk?.freeHuman {
-                                Text(free)
-                                    .font(AssistantTheme.Typography.monoCaption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                            .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                    }
+                    Label("Disk Overview", systemImage: "internaldrive")
+                        .badge(cleanerStore.disk?.freeHuman)
                 }
 
                 ForEach(ScanType.actionableCases) { scanType in
                     NavigationLink(value: AssistantRoute.cleanerScan(scanType)) {
                         Label {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Text(scanType.title)
-                                Spacer()
+                                Spacer(minLength: 4)
                                 scanRowTrailing(for: scanType)
                             }
                         } icon: {
                             Image(systemName: scanType.symbolName)
-                                .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
                         }
                     }
                 }
@@ -132,12 +102,7 @@ public struct AssistantRootView: View {
 
             Section("Explore") {
                 NavigationLink(value: AssistantRoute.cleanerScan(.homeBreakdown)) {
-                    Label {
-                        Text(ScanType.homeBreakdown.title)
-                    } icon: {
-                        Image(systemName: ScanType.homeBreakdown.symbolName)
-                            .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                    }
+                    Label(ScanType.homeBreakdown.title, systemImage: ScanType.homeBreakdown.symbolName)
                 }
             }
         }
@@ -147,46 +112,14 @@ public struct AssistantRootView: View {
             ideal: AssistantTheme.Layout.sidebarIdealWidth,
             max: AssistantTheme.Layout.sidebarMaxWidth
         )
-        .safeAreaInset(edge: .bottom, spacing: 8) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             sidebarFooter
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
-                .padding(.top, 4)
         }
     }
 
-    private var sidebarBrandHeader: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.14, green: 0.29, blue: 0.72),
-                                Color(red: 0.04, green: 0.34, blue: 0.82),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 30, height: 30)
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Assistant")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Text(cleanerStore.system?.hostname ?? Host.current().localizedName ?? "macOS")
-                    .font(AssistantTheme.Typography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
-        }
+    private var usageBadgeText: String? {
+        guard usageViewModel.report != nil else { return nil }
+        return UsageFormatters.formatUSD(usageViewModel.kpis.metrics.valueUSD)
     }
 
     @ViewBuilder
@@ -204,88 +137,99 @@ public struct AssistantRootView: View {
 
     private var sidebarFooter: some View {
         VStack(spacing: 8) {
-            trashFooterCard
-            appearanceSwitcher
+            Divider()
+                .opacity(0.35)
+
+            trashCompactBar
+                .padding(.horizontal, 12)
+
+            Picker("Appearance", selection: $navState.appearance) {
+                ForEach(AssistantAppearance.allCases) { mode in
+                    Image(systemName: mode.symbolName)
+                        .accessibilityLabel("\(mode.title) Appearance")
+                        .help("\(mode.title) Appearance")
+                        .tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.regular)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
         }
     }
 
     @ViewBuilder
-    private var trashFooterCard: some View {
+    private var trashCompactBar: some View {
         let trash = cleanerStore.trash
         let accessible = trash?.accessible ?? false
-        let isEmpty = accessible && (trash?.items ?? 0) == 0
-        let sizeText: String = {
-            guard let trash else { return "Checking…" }
-            if trash.accessible, let sizeHuman = trash.sizeHuman {
-                return (trash.items ?? 0) == 0 ? "Empty" : sizeHuman
-            }
-            if trash.movedThisSession > 0 {
-                return "\(trash.movedThisSessionHuman)+"
-            }
-            return "—"
-        }()
+        let itemCount = trash?.items ?? 0
+        let sizeBytes = trash?.size ?? 0
+        let sessionMoved = trash?.movedThisSession ?? 0
+        let isDefinitelyEmpty = accessible && itemCount == 0 && sessionMoved == 0
+        let hasKnownTrash = (accessible && (sizeBytes > 0 || itemCount > 0)) || sessionMoved > 0
 
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: isEmpty ? "trash" : "trash.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(isEmpty ? Color.secondary : AssistantTheme.Colors.macCleanerAccent)
-                Text("Trash")
-                    .font(.system(size: 12.5, weight: .medium))
-                Spacer()
-                Text(sizeText)
-                    .font(AssistantTheme.Typography.monoCaption)
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 6) {
+            Image(systemName: isDefinitelyEmpty ? "trash" : "trash.fill")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.secondary)
 
-            if !isEmpty, trash != nil {
-                Button {
-                    cleanerStore.requestEmptyTrash()
-                } label: {
-                    Text("Empty Trash…")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                }
-                .assistantGlassButton()
-                .controlSize(.small)
-                .disabled(cleanerStore.isEmptyingTrash)
-            }
-        }
-        .glassCard(cornerRadius: 12, padding: 10)
-    }
+            Text("Trash")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.primary)
 
-    private var appearanceSwitcher: some View {
-        AssistantGlassContainer(spacing: 4) {
-            HStack(spacing: 4) {
-                ForEach(AssistantAppearance.allCases) { mode in
-                    let isSelected = navState.appearance == mode
+            Spacer(minLength: 4)
+
+            if let trash {
+                if isDefinitelyEmpty {
+                    Text("Empty")
+                        .font(AssistantTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    if let sizeText = trashDisplaySize(trash) {
+                        Text(sizeText)
+                            .font(AssistantTheme.Typography.monoCaption)
+                            .foregroundStyle(.secondary)
+                    }
+
                     Button {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            navState.appearance = mode
-                        }
+                        cleanerStore.requestEmptyTrash()
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: mode.symbolName)
-                                .font(.system(size: 10.5, weight: .medium))
-                            Text(mode.title)
-                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                        .glassPill(
-                            tint: isSelected ? Color.accentColor : nil,
-                            interactive: true,
-                            horizontalPadding: 6,
-                            verticalPadding: 5
-                        )
+                        Text(hasKnownTrash ? "Empty" : "Empty…")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(isHoveringTrashEmpty ? AssistantTheme.Colors.critical : .secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isHoveringTrashEmpty ? AssistantTheme.Colors.critical.opacity(0.12) : Color.clear)
+                            )
                     }
                     .buttonStyle(.plain)
+                    .onHover { isHoveringTrashEmpty = $0 }
+                    .disabled(cleanerStore.isEmptyingTrash)
+                    .help("Empty Trash")
                 }
+            } else {
+                Text("—")
+                    .font(AssistantTheme.Typography.monoCaption)
+                    .foregroundStyle(.tertiary)
             }
         }
+        .frame(height: 24)
     }
 
-    // MARK: - Detail Canvas & Contextual Toolbar
+    private func trashDisplaySize(_ trash: TrashInfo) -> String? {
+        if trash.accessible, let sizeHuman = trash.sizeHuman {
+            return (trash.items ?? 0) == 0 ? nil : sizeHuman
+        }
+        if trash.movedThisSession > 0 {
+            return "\(trash.movedThisSessionHuman)+"
+        }
+        return nil
+    }
+
+    // MARK: - Detail Canvas
 
     @ViewBuilder
     private var detailCanvas: some View {
@@ -306,18 +250,22 @@ public struct AssistantRootView: View {
         }
     }
 
-    @ViewBuilder
-    private var toolbarActions: some View {
+    // MARK: - Native Separated Toolbar Items (Zero Duplication)
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
         switch navState.selectedRoute {
         case .usage:
-            HStack(spacing: 8) {
+            ToolbarItem(placement: .automatic) {
                 Button {
                     usageViewModel.isPricingSheetPresented = true
                 } label: {
                     Label("Pricing & Plans", systemImage: "dollarsign.circle")
                 }
-                .assistantGlassButton()
+                .help("Customize subscriptions and per-1M model API rates")
+            }
 
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     usageViewModel.load(forceRefresh: true)
                 } label: {
@@ -328,59 +276,79 @@ public struct AssistantRootView: View {
                         Label("Re-index", systemImage: "arrow.clockwise")
                     }
                 }
-                .assistantGlassButton(prominent: true)
                 .disabled(usageViewModel.isLoading)
+                .help("Re-index local telemetry files (⌘R)")
             }
 
         case .cleanerOverview:
-            HStack(spacing: 8) {
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     cleanerStore.connectIfNeeded(force: true)
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
-                .assistantGlassButton()
-
-                Button {
-                    cleanerStore.runAllActionableScans()
-                } label: {
-                    Label(
-                        cleanerStore.anyScanRunning ? "Scanning…" : "Scan Everything",
-                        systemImage: "sparkle.magnifyingglass"
-                    )
-                }
-                .assistantGlassButton(prominent: true)
-                .disabled(!cleanerStore.isConnected || cleanerStore.anyScanRunning)
+                .disabled(cleanerStore.isConnecting)
+                .help("Refresh disk & Trash status (⌘R)")
             }
 
         case .cleanerScan(let scanType):
             if scanType == .homeBreakdown {
-                Button {
-                    cleanerStore.navigateSpace(to: cleanerStore.currentSpacePath.isEmpty ? cleanerStore.homePath : cleanerStore.currentSpacePath)
-                } label: {
-                    Label("Refresh Folder", systemImage: "arrow.clockwise")
+                if cleanerStore.canGoUpInSpaceExplorer {
+                    ToolbarItem(placement: .automatic) {
+                        Button {
+                            cleanerStore.navigateUpInSpaceExplorer()
+                        } label: {
+                            Label("Up", systemImage: "chevron.up")
+                        }
+                        .disabled(cleanerStore.isLoadingSpace)
+                        .help("Go to parent folder")
+                    }
                 }
-                .assistantGlassButton()
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        let target = cleanerStore.currentSpacePath.isEmpty ? cleanerStore.homePath : cleanerStore.currentSpacePath
+                        cleanerStore.navigateSpace(to: target)
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(cleanerStore.isLoadingSpace)
+                    .help("Refresh current folder (⌘R)")
+                }
             } else {
-                let isRunning = cleanerStore.summary(for: scanType)?.status == .running
-                if isRunning {
-                    Button {
-                        cleanerStore.cancelScan(scanType)
-                    } label: {
-                        Label("Stop Scan", systemImage: "stop.circle")
+                if scanType == .largeFiles {
+                    ToolbarItem(placement: .automatic) {
+                        Picker("Minimum Size", selection: $cleanerStore.largeFileThresholdMB) {
+                            ForEach(ScanType.largeFileThresholdsMB, id: \.self) { mb in
+                                Text(mb >= 1000 ? "Over 1 GB" : "Over \(mb) MB").tag(mb)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .disabled(cleanerStore.summary(for: .largeFiles)?.status == .running)
                     }
-                    .assistantGlassButton()
-                } else {
-                    Button {
-                        cleanerStore.runScan(scanType)
-                    } label: {
-                        Label(
-                            cleanerStore.summary(for: scanType) == nil ? "Scan" : "Scan Again",
-                            systemImage: "arrow.clockwise"
-                        )
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    let isRunning = cleanerStore.summary(for: scanType)?.status == .running
+                    if isRunning {
+                        Button {
+                            cleanerStore.cancelScan(scanType)
+                        } label: {
+                            Label("Stop Scan", systemImage: "stop.circle")
+                        }
+                        .help("Cancel running scan")
+                    } else {
+                        Button {
+                            cleanerStore.runScan(scanType)
+                        } label: {
+                            Label(
+                                cleanerStore.summary(for: scanType) == nil ? "Scan" : "Rescan",
+                                systemImage: "arrow.clockwise"
+                            )
+                        }
+                        .disabled(!cleanerStore.isConnected)
+                        .help("Scan \(scanType.title) (⌘R)")
                     }
-                    .assistantGlassButton(prominent: true)
-                    .disabled(!cleanerStore.isConnected)
                 }
             }
         }

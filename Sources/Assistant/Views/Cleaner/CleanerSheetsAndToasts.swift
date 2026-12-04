@@ -76,6 +76,7 @@ public struct CleanerSheetHostView: View {
 // MARK: - Confirm Move to Trash Sheet
 
 public struct ConfirmTrashSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var store: MacCleanerStore
     private let payload: ConfirmTrashPayload
 
@@ -96,11 +97,11 @@ public struct ConfirmTrashSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: "trash")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.80))
                     .frame(width: 40, height: 40)
                     .background(
-                        AssistantTheme.Colors.macCleanerAccent.opacity(0.14),
+                        AssistantTheme.Colors.iconWellFill(colorScheme),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                     )
 
@@ -132,11 +133,11 @@ public struct ConfirmTrashSheet: View {
                         .font(AssistantTheme.Typography.caption)
                         .foregroundStyle(.secondary)
                 }
-                .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    AssistantTheme.Colors.warning.opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
+                .surfaceCard(
+                    cornerRadius: AssistantTheme.Layout.innerRadius,
+                    padding: 10,
+                    tint: AssistantTheme.Colors.warning
                 )
             }
 
@@ -180,14 +181,14 @@ public struct ConfirmTrashSheet: View {
                 }
             }
             .frame(maxHeight: 240)
-            .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 4)
+            .surfaceCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 4)
 
             HStack {
                 Spacer()
                 Button("Cancel") {
                     store.activeSheet = nil
                 }
-                .assistantGlassButton(prominent: false)
+                .buttonStyle(.bordered)
                 .disabled(store.isMovingToTrash)
 
                 Button {
@@ -202,12 +203,13 @@ public struct ConfirmTrashSheet: View {
                         Text("Move to Trash")
                     }
                 }
-                .assistantGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
                 .disabled(store.isMovingToTrash)
             }
         }
         .padding(24)
         .frame(width: 520)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -236,7 +238,7 @@ public struct ConfirmEmptyTrashSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
                 Image(systemName: "trash.slash.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AssistantTheme.Colors.critical)
                     .frame(width: 40, height: 40)
                     .background(
@@ -265,7 +267,7 @@ public struct ConfirmEmptyTrashSheet: View {
                 Button("Cancel") {
                     store.activeSheet = nil
                 }
-                .assistantGlassButton(prominent: false)
+                .buttonStyle(.bordered)
                 .disabled(store.isEmptyingTrash)
 
                 Button(role: .destructive) {
@@ -280,13 +282,14 @@ public struct ConfirmEmptyTrashSheet: View {
                         Text("Empty Trash")
                     }
                 }
-                .assistantGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
                 .tint(AssistantTheme.Colors.critical)
                 .disabled(store.isEmptyingTrash)
             }
         }
         .padding(24)
         .frame(width: 440)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -336,31 +339,33 @@ public struct AdminCommandSheet: View {
                     .padding(4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(cornerRadius: AssistantTheme.Layout.innerRadius, padding: 10)
+            .surfaceCard(cornerRadius: AssistantTheme.Layout.innerRadius, padding: 10)
 
             HStack {
                 Spacer()
                 Button("Done") {
                     store.activeSheet = nil
                 }
-                .assistantGlassButton(prominent: false)
+                .buttonStyle(.bordered)
 
                 Button {
                     store.copyToClipboard(payload.command)
                 } label: {
                     Label("Copy Command", systemImage: "doc.on.doc")
                 }
-                .assistantGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(24)
         .frame(width: 520)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
 // MARK: - Toast Stack
 
 public struct CleanerToastStack: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var store: MacCleanerStore
 
     public init(store: MacCleanerStore) {
@@ -369,10 +374,12 @@ public struct CleanerToastStack: View {
 
     public var body: some View {
         if !store.toasts.isEmpty {
-            VStack(alignment: .trailing, spacing: 8) {
-                ForEach(store.toasts) { toast in
-                    toastRow(toast)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+            AssistantGlassContainer(spacing: 8) {
+                VStack(alignment: .trailing, spacing: 8) {
+                    ForEach(store.toasts) { toast in
+                        toastRow(toast)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                 }
             }
             .padding(.top, 16)
@@ -386,7 +393,7 @@ public struct CleanerToastStack: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: iconName(for: toast.tone))
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(toast.tone.color)
+                .foregroundStyle(toast.tone.foreground(for: colorScheme))
                 .padding(.top, 1)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -414,11 +421,7 @@ public struct CleanerToastStack: View {
             .buttonStyle(.plain)
         }
         .frame(width: 320, alignment: .leading)
-        .glassCard(
-            cornerRadius: AssistantTheme.Layout.tileRadius,
-            padding: 12,
-            tint: toast.tone == .neutral ? nil : toast.tone.color
-        )
+        .floatingGlassSurface(cornerRadius: 14, padding: 12)
     }
 
     private func iconName(for tone: StatusTone) -> String {

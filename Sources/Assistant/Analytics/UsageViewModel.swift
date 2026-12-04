@@ -27,6 +27,17 @@ public enum UsagePeriodPreset: String, CaseIterable, Identifiable, Sendable {
         case .custom: "Custom"
         }
     }
+
+    public var shortTitle: String {
+        switch self {
+        case .daily: "Day"
+        case .weekly: "Week"
+        case .monthly: "30d"
+        case .yearly: "Year"
+        case .all: "All"
+        case .custom: "Custom"
+        }
+    }
 }
 
 public enum UsageProviderScope: String, CaseIterable, Identifiable, Sendable {
@@ -61,10 +72,10 @@ public enum UsageProviderScope: String, CaseIterable, Identifiable, Sendable {
     public var color: Color {
         switch self {
         case .all: AssistantTheme.Colors.aiUsageAccent
-        case .antigravity: .blue
-        case .claude: .purple
-        case .kiro: .orange
-        case .local: .secondary
+        case .antigravity: Color(red: 0.23, green: 0.51, blue: 0.96)
+        case .claude: Color(red: 0.55, green: 0.36, blue: 0.96)
+        case .kiro: Color(red: 0.96, green: 0.62, blue: 0.04)
+        case .local: Color(red: 0.39, green: 0.45, blue: 0.55)
         }
     }
 }
@@ -77,8 +88,8 @@ public enum UsageChartMetric: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .tokens: "Tokens (M)"
-        case .value: "API Value ($)"
+        case .tokens: "Tokens"
+        case .value: "Value $"
         }
     }
 }
@@ -91,8 +102,8 @@ public enum UsageChartStack: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .provider: "By Provider"
-        case .tokenType: "By Token Type"
+        case .provider: "Provider"
+        case .tokenType: "Token Type"
         }
     }
 }
@@ -582,12 +593,12 @@ public final class UsageViewModel: ObservableObject {
     // MARK: Palette Constants
 
     public enum TokenColors {
-        public static let input: Color = .blue
-        public static let cacheRead: Color = .green
-        public static let cacheWrite: Color = .teal
-        public static let output: Color = .purple
-        public static let thinking: Color = .orange
-        public static let combined: Color = .green
+        public static let input = Color(red: 0.22, green: 0.74, blue: 0.97)
+        public static let cacheRead = Color(red: 0.06, green: 0.73, blue: 0.51)
+        public static let cacheWrite = Color(red: 0.08, green: 0.72, blue: 0.65)
+        public static let output = Color(red: 0.96, green: 0.25, blue: 0.37)
+        public static let thinking = Color(red: 0.92, green: 0.70, blue: 0.03)
+        public static let combined: Color = AssistantTheme.Colors.aiUsageAccent
     }
 
     public init() {

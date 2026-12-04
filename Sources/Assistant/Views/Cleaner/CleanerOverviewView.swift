@@ -1,12 +1,18 @@
 import SwiftUI
 
 public struct CleanerOverviewView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var store: MacCleanerStore
     private let onSelectScan: (ScanType) -> Void
 
     public init(store: MacCleanerStore, onSelectScan: @escaping (ScanType) -> Void) {
         self.store = store
         self.onSelectScan = onSelectScan
+    }
+
+    private var hostSummary: String? {
+        guard let sys = store.system else { return nil }
+        return "\(sys.hostname) · macOS \(sys.macosVersion) · \(sys.machine)"
     }
 
     public var body: some View {
@@ -18,9 +24,11 @@ public struct CleanerOverviewView: View {
 
                 heroStorageCard
                 actionableScansSection
-                spaceExplorerSection
             }
-            .padding(AssistantTheme.Layout.pagePadding)
+            .frame(maxWidth: AssistantTheme.Layout.maxContentWidth, alignment: .leading)
+            .padding(.horizontal, 26)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
         }
         .assistantScrollChrome()
         .task {
@@ -41,7 +49,7 @@ public struct CleanerOverviewView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
             }
-            .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 12)
+            .surfaceCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 12)
         } else if let error = store.connectionError {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -57,20 +65,25 @@ public struct CleanerOverviewView: View {
                 Button("Retry") {
                     store.connectIfNeeded(force: true)
                 }
-                .assistantGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
             }
-            .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 14, tint: AssistantTheme.Colors.warning)
+            .surfaceCard(
+                cornerRadius: AssistantTheme.Layout.tileRadius,
+                padding: 14,
+                tint: AssistantTheme.Colors.warning
+            )
         }
     }
 
-    // MARK: - Hero Disk Space Glass Card
+    // MARK: - Hero Disk Space Card
 
     private var heroStorageCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("AVAILABLE DISK SPACE")
-                        .font(AssistantTheme.Typography.sectionHeader)
+                    Text("AVAILABLE STORAGE")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .tracking(0.6)
 
@@ -79,23 +92,16 @@ public struct CleanerOverviewView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(parts.value)
                                 .font(AssistantTheme.Typography.heroMetric)
+                                .foregroundStyle(.primary)
                                 .contentTransition(.numericText(value: Double(disk.free)))
                             Text("\(parts.unit) free")
-                                .font(AssistantTheme.Typography.pageTitle)
+                                .font(AssistantTheme.Typography.heroUnit)
                                 .foregroundStyle(.secondary)
                         }
 
-                        HStack(spacing: 8) {
-                            Text("\(disk.usedHuman) used of \(disk.totalHuman) (\(Int(disk.usePercent.rounded()))%)")
-                                .font(AssistantTheme.Typography.body)
-                                .foregroundStyle(.secondary)
-
-                            if disk.purgeable >= 1_000_000_000 {
-                                Text("• includes \(disk.purgeableHuman) Finder purgeable")
-                                    .font(AssistantTheme.Typography.caption)
-                                    .foregroundStyle(AssistantTheme.Colors.info)
-                            }
-                        }
+                        Text("\(disk.usedHuman) used of \(disk.totalHuman) (\(Int(disk.usePercent.rounded()))%)")
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundStyle(.secondary)
                     } else {
                         Text("—")
                             .font(AssistantTheme.Typography.heroMetric)
@@ -105,64 +111,37 @@ public struct CleanerOverviewView: View {
 
                 Spacer(minLength: 16)
 
-                VStack(alignment: .trailing, spacing: 10) {
-                    HStack(spacing: 10) {
-                        if store.totalReclaimableBytes > 0 {
-                            VStack(alignment: .trailing, spacing: 1) {
-                                Text("RECLAIMABLE")
-                                    .font(AssistantTheme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(MacCleanerFormat.formatDecimalBytes(store.totalReclaimableBytes))
-                                    .font(AssistantTheme.Typography.tileMetric)
-                                    .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                                    .contentTransition(.numericText(value: Double(store.totalReclaimableBytes)))
-                            }
-                            .padding(.trailing, 6)
-                        }
-
-                        Button {
-                            store.runAllActionableScans()
-                        } label: {
-                            if store.anyScanRunning {
-                                HStack(spacing: 6) {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                    Text("Scanning…")
-                                }
-                            } else {
-                                Label("Scan Everything", systemImage: "sparkles")
-                            }
-                        }
-                        .assistantGlassButton(prominent: true)
-                        .disabled(store.anyScanRunning)
-                    }
-
-                    if let trash = store.trash, trash.accessible {
-                        HStack(spacing: 8) {
-                            Image(systemName: "trash")
-                                .font(.system(size: 11))
+                HStack(alignment: .center, spacing: 14) {
+                    if store.totalReclaimableBytes > 0 {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("RECLAIMABLE")
+                                .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                            if let sizeHuman = trash.sizeHuman, let items = trash.items {
-                                Text("Trash: \(sizeHuman) (\(MacCleanerFormat.plural(items, "item")))")
-                                    .font(AssistantTheme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text("Trash")
-                                    .font(AssistantTheme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            if (trash.size ?? 0) > 0 || (trash.items ?? 0) > 0 {
-                                Button("Empty Trash") {
-                                    store.requestEmptyTrash()
-                                }
-                                .buttonStyle(.plain)
-                                .font(AssistantTheme.Typography.caption.weight(.semibold))
-                                .foregroundStyle(AssistantTheme.Colors.critical)
-                                .glassPill(tint: AssistantTheme.Colors.critical, interactive: true, horizontalPadding: 8, verticalPadding: 3)
-                            }
+                                .tracking(0.6)
+                            Text(MacCleanerFormat.formatDecimalBytes(store.totalReclaimableBytes))
+                                .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(Color.accentColor)
+                                .contentTransition(.numericText(value: Double(store.totalReclaimableBytes)))
                         }
                     }
+
+                    Button {
+                        store.runAllActionableScans()
+                    } label: {
+                        if store.anyScanRunning {
+                            HStack(spacing: 6) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text("Scanning…")
+                            }
+                        } else {
+                            Label("Scan Everything", systemImage: "sparkles")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .disabled(store.anyScanRunning)
                 }
             }
 
@@ -170,27 +149,11 @@ public struct CleanerOverviewView: View {
                 disk: store.disk,
                 reclaimableBytes: store.totalReclaimableBytes,
                 trashBytes: store.trash?.size,
+                hostSubtitle: hostSummary,
                 compact: false
             )
-
-            if let sys = store.system {
-                HStack(spacing: 8) {
-                    Text("\(sys.hostname) • macOS \(sys.macosVersion) • \(sys.machine)")
-                        .font(AssistantTheme.Typography.caption)
-                        .foregroundStyle(.tertiary)
-                    Spacer()
-                    Button {
-                        store.refreshDiskAndTrash()
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                            .font(AssistantTheme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
         }
-        .glassCard(tint: AssistantTheme.Colors.macCleanerAccent)
+        .surfaceCard(cornerRadius: AssistantTheme.Layout.heroCardRadius, padding: 20)
     }
 
     // MARK: - 6 Actionable Scan Rows
@@ -199,11 +162,9 @@ public struct CleanerOverviewView: View {
         let maxBytes = max(1, store.maxActionableScanBytes)
 
         return VStack(alignment: .leading, spacing: 10) {
-            GlassSectionHeader(
-                "Cleanup Categories",
-                subtitle: "Select any category to review findings or trigger a targeted scan",
-                systemImage: "internaldrive"
-            )
+            Text("Cleanup Categories")
+                .font(AssistantTheme.Typography.sectionHeader)
+                .foregroundStyle(.secondary)
 
             VStack(spacing: 0) {
                 ForEach(Array(ScanType.actionableCases.enumerated()), id: \.element.id) { index, scanType in
@@ -217,66 +178,20 @@ public struct CleanerOverviewView: View {
                     )
 
                     if index < ScanType.actionableCases.count - 1 {
-                        Divider().opacity(0.35)
+                        Divider()
+                            .opacity(0.35)
+                            .padding(.leading, 52)
                     }
                 }
             }
-            .glassCard(padding: 8)
-        }
-    }
-
-    // MARK: - Space Explorer Quick Entry
-
-    private var spaceExplorerSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            GlassSectionHeader(
-                "Folder Breakdown",
-                subtitle: "Interactive directory size explorer for your home folder",
-                systemImage: "map"
-            )
-
-            Button {
-                onSelectScan(.homeBreakdown)
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: ScanType.homeBreakdown.symbolName)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                        .frame(width: 32, height: 32)
-                        .background(
-                            AssistantTheme.Colors.macCleanerAccent.opacity(0.14),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ScanType.homeBreakdown.title)
-                            .font(AssistantTheme.Typography.cardTitle)
-                            .foregroundStyle(.primary)
-                        Text(ScanType.homeBreakdown.summary)
-                            .font(AssistantTheme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    if let listing = store.spaceListing {
-                        Text("\(MacCleanerFormat.tildify(listing.path, home: store.homePath)) • \(listing.totalHuman)")
-                            .font(AssistantTheme.Typography.monoCaption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .buttonStyle(.plain)
-            .glassCard(padding: 12, interactive: true)
+            .surfaceCard(cornerRadius: AssistantTheme.Layout.cardRadius, padding: 6)
         }
     }
 }
 
 private struct ActionableScanRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let scanType: ScanType
     let summary: ScanSummary?
     let maxBytes: Int64
@@ -293,11 +208,11 @@ private struct ActionableScanRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: scanType.symbolName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                .frame(width: 32, height: 32)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.80))
+                .frame(width: 30, height: 30)
                 .background(
-                    AssistantTheme.Colors.macCleanerAccent.opacity(0.14),
+                    AssistantTheme.Colors.iconWellFill(colorScheme),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
 
@@ -313,40 +228,34 @@ private struct ActionableScanRow: View {
 
             Spacer(minLength: 12)
 
-            statusCluster
-
             if isRunning {
-                Button(action: onCancel) {
-                    Text("Cancel")
-                        .font(AssistantTheme.Typography.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    if let examined = summary?.itemsExamined, examined > 0 {
+                        Text("\(examined.formatted()) items")
+                            .font(AssistantTheme.Typography.monoCaption)
+                            .foregroundStyle(.secondary)
+                    }
+                    quietPillButton("Cancel", action: onCancel)
                 }
-                .buttonStyle(.plain)
-                .glassPill(interactive: true, horizontalPadding: 10, verticalPadding: 4)
-            } else if isHovered || summary == nil {
-                Button(action: onScan) {
-                    Text(summary == nil ? "Scan" : "Rescan")
-                        .font(AssistantTheme.Typography.caption.weight(.semibold))
-                        .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
+            } else {
+                statusCluster
+
+                if isHovered {
+                    quietPillButton(summary == nil ? "Scan" : "Rescan", action: onScan)
                 }
-                .buttonStyle(.plain)
-                .glassPill(
-                    tint: AssistantTheme.Colors.macCleanerAccent,
-                    interactive: true,
-                    horizontalPadding: 10,
-                    verticalPadding: 4
-                )
             }
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .fill(isHovered ? AssistantTheme.Colors.subtleFill : Color.clear)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isHovered ? AssistantTheme.Colors.rowHoverFill(colorScheme) : Color.clear)
         )
         .contentShape(Rectangle())
         .onHover { hovering in
@@ -360,15 +269,7 @@ private struct ActionableScanRow: View {
         if let summary {
             switch summary.status {
             case .running:
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    if summary.itemsExamined > 0 {
-                        Text("\(summary.itemsExamined.formatted()) items")
-                            .font(AssistantTheme.Typography.monoCaption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                EmptyView()
             case .failed:
                 StatusBadge("Failed", tone: .critical)
             case .cancelled:
@@ -382,16 +283,35 @@ private struct ActionableScanRow: View {
                     proportionalMiniBar(bytes: summary.totalSize)
 
                     Text(summary.totalSizeHuman)
-                        .font(AssistantTheme.Typography.compactMetric)
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
                         .foregroundStyle(summary.totalSize > 0 ? .primary : .secondary)
                         .frame(width: 72, alignment: .trailing)
                 }
             }
         } else {
             Text("Not scanned")
-                .font(AssistantTheme.Typography.caption)
+                .font(.system(size: 12))
                 .foregroundStyle(.tertiary)
         }
+    }
+
+    private func quietPillButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(AssistantTheme.Colors.cardBorder(colorScheme), lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func proportionalMiniBar(bytes: Int64) -> some View {
@@ -399,12 +319,12 @@ private struct ActionableScanRow: View {
         return GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(AssistantTheme.Colors.subtleFill)
+                    .fill(AssistantTheme.Colors.storageTrack(colorScheme))
                 Capsule()
-                    .fill(AssistantTheme.Colors.macCleanerAccent)
+                    .fill(Color.accentColor.opacity(0.85))
                     .frame(width: bytes > 0 ? max(4, geo.size.width * ratio) : 0)
             }
         }
-        .frame(width: 70, height: 5)
+        .frame(width: 64, height: 4)
     }
 }

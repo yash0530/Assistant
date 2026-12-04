@@ -6,73 +6,87 @@ public struct StorageStripView: View {
     private let disk: DiskInfo?
     private let reclaimableBytes: Int64
     private let trashBytes: Int64?
+    private let hostSubtitle: String?
     private let compact: Bool
 
     public init(
         disk: DiskInfo?,
         reclaimableBytes: Int64 = 0,
         trashBytes: Int64? = nil,
+        hostSubtitle: String? = nil,
         compact: Bool = false
     ) {
         self.disk = disk
         self.reclaimableBytes = reclaimableBytes
         self.trashBytes = trashBytes
+        self.hostSubtitle = hostSubtitle
         self.compact = compact
     }
 
     private struct Segment: Identifiable {
         let id: String
-        let label: String
         let bytes: Int64
         let color: Color
+    }
+
+    private var clampedReclaimable: Int64 {
+        guard let disk else { return 0 }
+        return min(max(0, reclaimableBytes), disk.used)
+    }
+
+    private var clampedTrash: Int64 {
+        guard let disk else { return 0 }
+        let remainingUsed = max(0, disk.used - clampedReclaimable)
+        return min(max(0, trashBytes ?? 0), remainingUsed)
+    }
+
+    private var keptUsedBytes: Int64 {
+        guard let disk else { return 0 }
+        return max(0, disk.used - clampedReclaimable - clampedTrash)
+    }
+
+    private var purgeableBytes: Int64 {
+        guard let disk, disk.purgeable >= 1_000_000_000 else { return 0 }
+        return min(disk.purgeable, disk.free)
     }
 
     private var segments: [Segment] {
         guard let disk, disk.total > 0 else { return [] }
 
-        let clampedReclaimable = min(max(0, reclaimableBytes), disk.used)
-        let keptUsed = max(0, disk.used - clampedReclaimable)
-        let showPurgeable = disk.purgeable >= 1_000_000_000
-        let purgeable = showPurgeable ? min(disk.purgeable, disk.free) : 0
-        let immediateFree = max(0, disk.free - purgeable)
-
-        var list: [Segment] = [
-            Segment(
-                id: "used",
-                label: "Used",
-                bytes: keptUsed,
-                color: colorScheme == .dark
-                    ? Color.white.opacity(0.32)
-                    : Color.black.opacity(0.28)
+        var list: [Segment] = []
+        if keptUsedBytes > 0 {
+            list.append(
+                Segment(
+                    id: "used",
+                    bytes: keptUsedBytes,
+                    color: AssistantTheme.Colors.storageUsed(colorScheme)
+                )
             )
-        ]
+        }
         if clampedReclaimable > 0 {
             list.append(
                 Segment(
                     id: "reclaimable",
-                    label: "Reclaimable",
                     bytes: clampedReclaimable,
-                    color: AssistantTheme.Colors.macCleanerAccent
+                    color: AssistantTheme.Colors.storageReclaimable
                 )
             )
         }
-        if purgeable > 0 {
+        if clampedTrash > 0 {
+            list.append(
+                Segment(
+                    id: "trash",
+                    bytes: clampedTrash,
+                    color: AssistantTheme.Colors.storageTrash
+                )
+            )
+        }
+        if purgeableBytes > 0 {
             list.append(
                 Segment(
                     id: "purgeable",
-                    label: "Purgeable",
-                    bytes: purgeable,
-                    color: AssistantTheme.Colors.info.opacity(0.55)
-                )
-            )
-        }
-        if immediateFree > 0 {
-            list.append(
-                Segment(
-                    id: "free",
-                    label: "Available",
-                    bytes: immediateFree,
-                    color: Color.clear
+                    bytes: purgeableBytes,
+                    color: AssistantTheme.Colors.storagePurgeable(colorScheme)
                 )
             )
         }
@@ -80,82 +94,99 @@ public struct StorageStripView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+        VStack(alignment: .leading, spacing: compact ? 8 : 10) {
             GeometryReader { geo in
                 let total = max(1, disk?.total ?? 1)
-                let visibleSegments = segments.filter { $0.bytes > 0 }
+                let gapTotal = CGFloat(max(0, segments.count - 1)) * 2
+                let usableWidth = max(0, geo.size.width - gapTotal)
 
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(AssistantTheme.Colors.subtleFill)
+                        .fill(AssistantTheme.Colors.storageTrack(colorScheme))
 
-                    HStack(spacing: 1.5) {
-                        ForEach(visibleSegments) { segment in
+                    HStack(spacing: 2) {
+                        ForEach(segments) { segment in
                             let fraction = CGFloat(segment.bytes) / CGFloat(total)
-                            let width = max(segment.color == .clear ? 0 : 4, geo.size.width * fraction)
+                            let width = max(4, usableWidth * fraction)
                             Rectangle()
                                 .fill(segment.color)
                                 .frame(width: width)
                         }
                     }
-                    .clipShape(Capsule(style: .continuous))
                     .animation(.spring(response: 0.45, dampingFraction: 0.86), value: reclaimableBytes)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.86), value: trashBytes ?? 0)
                     .animation(.spring(response: 0.45, dampingFraction: 0.86), value: disk?.used ?? 0)
                 }
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(AssistantTheme.Colors.specularStroke(for: colorScheme), lineWidth: 0.5)
-                )
+                .frame(width: geo.size.width, alignment: .leading)
+                .clipShape(Capsule(style: .continuous))
             }
-            .frame(height: compact ? 7 : 11)
+            .frame(height: compact ? 6 : 10)
 
-            if !compact, let disk {
-                HStack(spacing: 16) {
+            if let disk {
+                HStack(spacing: compact ? 12 : 16) {
                     legendItem(
-                        color: colorScheme == .dark ? Color.white.opacity(0.32) : Color.black.opacity(0.28),
+                        color: AssistantTheme.Colors.storageUsed(colorScheme),
                         label: "Used",
-                        value: MacCleanerFormat.formatDecimalBytes(max(0, disk.used - min(max(0, reclaimableBytes), disk.used)))
+                        value: MacCleanerFormat.formatDecimalBytes(keptUsedBytes)
                     )
 
-                    if reclaimableBytes > 0 {
+                    if clampedReclaimable > 0 {
                         legendItem(
-                            color: AssistantTheme.Colors.macCleanerAccent,
+                            color: AssistantTheme.Colors.storageReclaimable,
                             label: "Reclaimable",
-                            value: MacCleanerFormat.formatDecimalBytes(min(reclaimableBytes, disk.used))
-                        )
-                    }
-
-                    if disk.purgeable >= 1_000_000_000 {
-                        legendItem(
-                            color: AssistantTheme.Colors.info.opacity(0.55),
-                            label: "Purgeable",
-                            value: disk.purgeableHuman
+                            value: MacCleanerFormat.formatDecimalBytes(clampedReclaimable)
                         )
                     }
 
                     if let trashBytes, trashBytes > 0 {
                         legendItem(
-                            color: AssistantTheme.Colors.warning.opacity(0.8),
+                            color: AssistantTheme.Colors.storageTrash,
                             label: "Trash",
                             value: MacCleanerFormat.formatDecimalBytes(trashBytes)
                         )
                     }
 
+                    if disk.purgeable >= 1_000_000_000 {
+                        legendItem(
+                            color: AssistantTheme.Colors.storagePurgeable(colorScheme),
+                            label: "Purgeable",
+                            value: disk.purgeableHuman
+                        )
+                    }
+
+                    if compact {
+                        legendItem(
+                            color: AssistantTheme.Colors.storageTrack(colorScheme),
+                            label: "Available",
+                            value: disk.freeHuman,
+                            bordered: true
+                        )
+                    }
+
                     Spacer(minLength: 8)
 
-                    Text("\(disk.freeHuman) free of \(disk.totalHuman)")
-                        .font(AssistantTheme.Typography.monoCaption)
-                        .foregroundStyle(.secondary)
+                    if let hostSubtitle, !hostSubtitle.isEmpty {
+                        Text(hostSubtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
             }
         }
     }
 
-    private func legendItem(color: Color, label: String, value: String) -> some View {
-        HStack(spacing: 5) {
-            Circle()
+    private func legendItem(color: Color, label: String, value: String, bordered: Bool = false) -> some View {
+        let swatch = RoundedRectangle(cornerRadius: 2, style: .continuous)
+        return HStack(spacing: 5) {
+            swatch
                 .fill(color)
                 .frame(width: 7, height: 7)
+                .overlay {
+                    if bordered {
+                        swatch.strokeBorder(AssistantTheme.Colors.cardBorder(colorScheme), lineWidth: 0.5)
+                    }
+                }
             Text(label)
                 .font(AssistantTheme.Typography.caption)
                 .foregroundStyle(.secondary)

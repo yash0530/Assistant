@@ -2,6 +2,8 @@ import Charts
 import SwiftUI
 
 public struct UsageTrajectoryCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     public let buckets: [UsageTrajectoryBucket]
     public let series: [UsageTrajectorySeriesItem]
     public let granularity: UsageTrajectoryGranularity
@@ -47,7 +49,7 @@ public struct UsageTrajectoryCard: View {
             case .daily: return "\(buckets.count) days"
             }
         }()
-        return "\(granNote) · \(isMoney ? "API value equivalent ($)" : "Token volume (millions)")"
+        return "\(granNote) · \(isMoney ? "API value ($)" : "Token volume")"
     }
 
     private var maxTotal: Double {
@@ -101,31 +103,15 @@ public struct UsageTrajectoryCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                GlassSectionHeader(
-                    "Usage Trajectory",
-                    subtitle: subtitleText,
-                    systemImage: "chart.bar.xaxis"
-                )
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    CardHeader("Usage Trajectory", subtitle: subtitleText)
+                    pickers
+                }
 
-                HStack(spacing: 8) {
-                    Picker("Metric", selection: $chartMetric) {
-                        ForEach(UsageChartMetric.allCases) { m in
-                            Text(m.title).tag(m)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 196)
-
-                    Picker("Breakdown", selection: $chartStack) {
-                        ForEach(UsageChartStack.allCases) { s in
-                            Text(s.title).tag(s)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 210)
+                VStack(alignment: .leading, spacing: 8) {
+                    CardHeader("Usage Trajectory", subtitle: subtitleText)
+                    pickers
                 }
             }
 
@@ -133,7 +119,7 @@ public struct UsageTrajectoryCard: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(series) { item in
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Circle()
                                     .fill(item.color)
                                     .frame(width: 7, height: 7)
@@ -152,7 +138,7 @@ public struct UsageTrajectoryCard: View {
             ZStack {
                 if maxTotal <= 0 || buckets.isEmpty {
                     RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                        .fill(AssistantTheme.Colors.subtleFill)
+                        .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
                         .frame(height: 240)
                         .overlay {
                             VStack(spacing: 6) {
@@ -169,7 +155,31 @@ public struct UsageTrajectoryCard: View {
                 }
             }
         }
-        .glassCard()
+        .surfaceCard()
+    }
+
+    private var pickers: some View {
+        HStack(spacing: 6) {
+            Picker("Metric", selection: $chartMetric) {
+                ForEach(UsageChartMetric.allCases) { m in
+                    Text(m.title).tag(m)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+
+            Picker("Breakdown", selection: $chartStack) {
+                ForEach(UsageChartStack.allCases) { s in
+                    Text(s.title).tag(s)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+        }
     }
 
     @ViewBuilder
@@ -178,13 +188,16 @@ public struct UsageTrajectoryCard: View {
         let range = series.map(\.color)
 
         Chart(chartSegments) { seg in
+            let isSelected = selectedDay == seg.bucketKey
+            let isDimmedByHover = hoveredBucketKey != nil && hoveredBucketKey != seg.bucketKey
+            let isDimmedBySelection = selectedDay != nil && !isSelected && hoveredBucketKey == nil
+
             BarMark(
                 x: .value("Period", seg.bucketKey),
                 y: .value(isMoney ? "API Value" : "Tokens", seg.value)
             )
             .foregroundStyle(by: .value("Series", seg.seriesLabel))
-            .opacity(hoveredBucketKey == nil || hoveredBucketKey == seg.bucketKey ? 0.95 : 0.35)
-            .cornerRadius(2)
+            .opacity((isDimmedByHover || isDimmedBySelection) ? 0.35 : 0.96)
         }
         .chartForegroundStyleScale(domain: domain, range: range)
         .chartLegend(.hidden)
@@ -203,7 +216,7 @@ public struct UsageTrajectoryCard: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                    .foregroundStyle(AssistantTheme.Colors.hairline)
+                    .foregroundStyle(AssistantTheme.Colors.hairline(colorScheme))
                 if let num = value.as(Double.self) {
                     AxisValueLabel {
                         Text(UsageFormatters.formatAxisValue(num, isMoney: isMoney))
@@ -217,17 +230,39 @@ public struct UsageTrajectoryCard: View {
         .chartOverlay { proxy in
             GeometryReader { geo in
                 ZStack(alignment: .topLeading) {
+                    if let selectedDay,
+                       buckets.contains(where: { $0.key == selectedDay }),
+                       let plotAnchor = proxy.plotFrame {
+                        let plotFrame = geo[plotAnchor]
+                        if let barX = proxy.position(forX: selectedDay) {
+                            let bandWidth = max(10, plotFrame.width / CGFloat(max(1, buckets.count)))
+                            ZStack {
+                                Rectangle()
+                                    .fill(AssistantTheme.Colors.selectionGold.opacity(0.14))
+                                    .frame(width: bandWidth, height: plotFrame.height)
+                                Rectangle()
+                                    .fill(AssistantTheme.Colors.selectionGold.opacity(0.75))
+                                    .frame(width: 1.5, height: plotFrame.height)
+                            }
+                            .position(x: plotFrame.minX + barX, y: plotFrame.midY)
+                            .allowsHitTesting(false)
+                        }
+                    }
+
                     if let hovered = hoveredBucket, let plotAnchor = proxy.plotFrame {
                         let plotFrame = geo[plotAnchor]
                         if let barX = proxy.position(forX: hovered.key) {
-                            Rectangle()
-                                .fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.08))
-                                .frame(
-                                    width: max(8, plotFrame.width / CGFloat(max(1, buckets.count))),
-                                    height: plotFrame.height
-                                )
-                                .position(x: plotFrame.minX + barX, y: plotFrame.midY)
-                                .allowsHitTesting(false)
+                            let bandWidth = max(8, plotFrame.width / CGFloat(max(1, buckets.count)))
+                            ZStack {
+                                Rectangle()
+                                    .fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.08))
+                                    .frame(width: bandWidth, height: plotFrame.height)
+                                Rectangle()
+                                    .fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.45))
+                                    .frame(width: 1, height: plotFrame.height)
+                            }
+                            .position(x: plotFrame.minX + barX, y: plotFrame.midY)
+                            .allowsHitTesting(false)
                         }
                     }
 
@@ -283,11 +318,13 @@ public struct UsageTrajectoryCard: View {
         let activeSeries = series.filter { bucket.value(for: $0.id) > 0 }
 
         let tooltipWidth: CGFloat = 228
+        let estimatedHeight = CGFloat(66 + max(1, activeSeries.count) * 18)
         let placeLeft = hoverLocation.x + 16 + tooltipWidth > containerSize.width
         let xOffset = placeLeft
-            ? max(8, hoverLocation.x - tooltipWidth - 14)
-            : min(containerSize.width - tooltipWidth - 8, hoverLocation.x + 14)
-        let yOffset = max(8, min(containerSize.height - 130, hoverLocation.y - 44))
+            ? max(6, hoverLocation.x - tooltipWidth - 14)
+            : min(max(6, containerSize.width - tooltipWidth - 6), hoverLocation.x + 14)
+        let maxY = max(6, containerSize.height - estimatedHeight - 6)
+        let yOffset = max(6, min(maxY, hoverLocation.y - estimatedHeight * 0.45))
 
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -329,7 +366,7 @@ public struct UsageTrajectoryCard: View {
                 .padding(.top, 2)
         }
         .frame(width: tooltipWidth - 20)
-        .glassCard(cornerRadius: 12, padding: 10)
+        .floatingGlassSurface(cornerRadius: 10, padding: 10)
         .offset(x: xOffset, y: yOffset)
     }
 }

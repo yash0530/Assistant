@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct SpaceExplorerView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var store: MacCleanerStore
 
     public init(store: MacCleanerStore) {
@@ -13,10 +14,6 @@ public struct SpaceExplorerView: View {
 
     private var breadcrumbs: [(name: String, path: String)] {
         store.spaceBreadcrumbs(for: activePath)
-    }
-
-    private var canGoUp: Bool {
-        breadcrumbs.count > 1
     }
 
     public var body: some View {
@@ -35,7 +32,10 @@ public struct SpaceExplorerView: View {
                     emptyInitialCard
                 }
             }
-            .padding(AssistantTheme.Layout.pagePadding)
+            .frame(maxWidth: AssistantTheme.Layout.maxContentWidth, alignment: .leading)
+            .padding(.horizontal, 26)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
         }
         .assistantScrollChrome()
         .task {
@@ -51,47 +51,30 @@ public struct SpaceExplorerView: View {
     private var headerSection: some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: ScanType.homeBreakdown.symbolName)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                .frame(width: 42, height: 42)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.80))
+                .frame(width: 36, height: 36)
                 .background(
-                    AssistantTheme.Colors.macCleanerAccent.opacity(0.14),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    AssistantTheme.Colors.iconWellFill(colorScheme),
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
                 )
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(ScanType.homeBreakdown.title)
-                    .font(AssistantTheme.Typography.pageTitle)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.primary)
                 Text(ScanType.homeBreakdown.summary)
-                    .font(AssistantTheme.Typography.body)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
 
             Spacer(minLength: 12)
-
-            if canGoUp {
-                Button {
-                    let parent = breadcrumbs[breadcrumbs.count - 2].path
-                    store.navigateSpace(to: parent)
-                } label: {
-                    Label("Up", systemImage: "arrow.up")
-                }
-                .assistantGlassButton(prominent: false)
-            }
-
-            Button {
-                store.navigateSpace(to: activePath)
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .assistantGlassButton(prominent: true)
-            .disabled(store.isLoadingSpace)
         }
     }
 
     private var breadcrumbBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(Array(breadcrumbs.enumerated()), id: \.element.path) { index, crumb in
                     let isLast = index == breadcrumbs.count - 1
                     Button {
@@ -102,14 +85,16 @@ public struct SpaceExplorerView: View {
                         Text(crumb.name)
                             .font(AssistantTheme.Typography.body.weight(isLast ? .semibold : .medium))
                             .foregroundStyle(isLast ? .primary : .secondary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background {
+                                if isLast {
+                                    Capsule(style: .continuous)
+                                        .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
-                    .glassPill(
-                        tint: isLast ? AssistantTheme.Colors.macCleanerAccent : nil,
-                        interactive: !isLast,
-                        horizontalPadding: 10,
-                        verticalPadding: 4
-                    )
 
                     if !isLast {
                         Image(systemName: "chevron.right")
@@ -119,7 +104,7 @@ public struct SpaceExplorerView: View {
                 }
             }
         }
-        .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 10)
+        .surfaceCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 10)
     }
 
     // MARK: - States
@@ -137,7 +122,7 @@ public struct SpaceExplorerView: View {
             }
             Spacer()
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private func errorCard(_ message: String) -> some View {
@@ -155,9 +140,10 @@ public struct SpaceExplorerView: View {
             Button("Retry") {
                 store.navigateSpace(to: activePath)
             }
-            .assistantGlassButton(prominent: true)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard(tint: AssistantTheme.Colors.critical)
+        .surfaceCard(tint: AssistantTheme.Colors.critical)
     }
 
     private var emptyInitialCard: some View {
@@ -169,9 +155,10 @@ public struct SpaceExplorerView: View {
             Button("Inspect Home") {
                 store.navigateSpace(to: store.homePath)
             }
-            .assistantGlassButton(prominent: true)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     // MARK: - Listing
@@ -205,16 +192,17 @@ public struct SpaceExplorerView: View {
                 } label: {
                     Label("Reveal in Finder", systemImage: "folder")
                 }
-                .assistantGlassButton(prominent: false)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 14)
+            .surfaceCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 14)
 
             if listing.children.isEmpty {
                 Text("This folder is empty.")
                     .font(AssistantTheme.Typography.body)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassCard()
+                    .surfaceCard()
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(listing.children.enumerated()), id: \.element.id) { index, child in
@@ -233,11 +221,13 @@ public struct SpaceExplorerView: View {
                         )
 
                         if index < listing.children.count - 1 {
-                            Divider().opacity(0.35)
+                            Divider()
+                                .opacity(0.35)
+                                .padding(.leading, 44)
                         }
                     }
                 }
-                .glassCard(padding: 8)
+                .surfaceCard(cornerRadius: AssistantTheme.Layout.cardRadius, padding: 6)
             }
 
             Text(ScanType.homeBreakdown.guidance)
@@ -248,6 +238,8 @@ public struct SpaceExplorerView: View {
 }
 
 private struct SpaceChildRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let child: SpaceChild
     let folderTotal: Int64
     let maxChildSize: Int64
@@ -273,8 +265,8 @@ private struct SpaceChildRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: child.isDir ? "folder.fill" : "doc.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(child.isDir ? AssistantTheme.Colors.macCleanerAccent : .secondary)
+                .font(.system(size: 13.5))
+                .foregroundStyle(child.isDir ? Color.primary.opacity(0.80) : .secondary)
                 .frame(width: 22)
 
             Text(child.name)
@@ -297,17 +289,17 @@ private struct SpaceChildRow: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(AssistantTheme.Colors.subtleFill)
+                        .fill(AssistantTheme.Colors.storageTrack(colorScheme))
                     Capsule()
                         .fill(
                             child.isDir
-                                ? AssistantTheme.Colors.macCleanerAccent.opacity(0.85)
+                                ? Color.accentColor.opacity(0.85)
                                 : Color.secondary.opacity(0.55)
                         )
                         .frame(width: max(child.size > 0 ? 4 : 0, geo.size.width * barRatio))
                 }
             }
-            .frame(width: 96, height: 6)
+            .frame(width: 96, height: 5)
 
             Text(sharePercent)
                 .font(AssistantTheme.Typography.monoCaption)
@@ -320,7 +312,7 @@ private struct SpaceChildRow: View {
                 .frame(width: 74, alignment: .trailing)
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.tertiary)
                 .opacity(child.isDir ? 1 : 0)
                 .frame(width: 12)
@@ -329,7 +321,7 @@ private struct SpaceChildRow: View {
         .padding(.vertical, 9)
         .background(
             RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .fill(isHovered ? AssistantTheme.Colors.subtleFill : Color.clear)
+                .fill(isHovered ? AssistantTheme.Colors.rowHoverFill(colorScheme) : Color.clear)
         )
         .contentShape(Rectangle())
         .onHover { hovering in

@@ -2,6 +2,8 @@ import Charts
 import SwiftUI
 
 public struct ModelShareCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     public let entries: [UsageModelShareEntry]
     @Binding public var shareMetric: UsageShareMetric
     public let familyFilter: String?
@@ -34,13 +36,7 @@ public struct ModelShareCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                GlassSectionHeader(
-                    "What Am I Using More?",
-                    subtitle: "Share by model family — click to filter table",
-                    systemImage: "chart.pie"
-                )
-
+            CardHeader("Model Share", subtitle: "By model family · click to filter") {
                 Picker("Share Metric", selection: $shareMetric) {
                     ForEach(UsageShareMetric.allCases) { m in
                         Text(m.title).tag(m)
@@ -48,12 +44,13 @@ public struct ModelShareCard: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 150)
+                .controlSize(.small)
+                .fixedSize()
             }
 
             if entries.isEmpty || totalValue <= 0 {
                 RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                    .fill(AssistantTheme.Colors.subtleFill)
+                    .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
                     .frame(height: 210)
                     .overlay {
                         VStack(spacing: 6) {
@@ -72,30 +69,26 @@ public struct ModelShareCard: View {
                 }
             }
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private var donutChart: some View {
         ZStack {
-            Circle()
-                .stroke(AssistantTheme.Colors.subtleFill, lineWidth: 20)
-                .frame(width: 154, height: 154)
-
             Chart(entries) { entry in
                 let isHovered = hoveredID == entry.id
                 let isDimmed = hoveredID != nil && !isHovered
                 SectorMark(
                     angle: .value("Share", entry.value),
-                    innerRadius: .ratio(0.67),
-                    outerRadius: isHovered ? .ratio(1.0) : .ratio(0.94),
+                    innerRadius: .ratio(0.68),
+                    outerRadius: isHovered ? .ratio(1.0) : .ratio(0.96),
                     angularInset: entries.count > 1 ? 1.5 : 0
                 )
                 .foregroundStyle(entry.color)
                 .opacity(isDimmed ? 0.36 : 0.96)
-                .cornerRadius(4)
+                .cornerRadius(3)
             }
             .chartLegend(.hidden)
-            .frame(width: 192, height: 192)
+            .frame(width: 156, height: 156)
             .overlay {
                 GeometryReader { geo in
                     Color.clear
@@ -126,7 +119,7 @@ public struct ModelShareCard: View {
                         .font(AssistantTheme.Typography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .frame(maxWidth: 96)
+                        .frame(maxWidth: 84)
                 } else {
                     Text(isMoney
                          ? UsageFormatters.formatUSD(totalValue)
@@ -135,17 +128,17 @@ public struct ModelShareCard: View {
                         .foregroundStyle(.primary)
                         .monospacedDigit()
                     Text(isMoney ? "API Value" : "Total Tokens")
-                        .font(AssistantTheme.Typography.caption)
+                        .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
             }
             .allowsHitTesting(false)
         }
-        .frame(width: 192, height: 192)
+        .frame(width: 156, height: 156)
     }
 
     private var rankedList: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(entries) { entry in
                 let isHovered = hoveredID == entry.id
                 let isFiltered = familyFilter == entry.label
@@ -154,7 +147,7 @@ public struct ModelShareCard: View {
                     : UsageFormatters.formatMillions(entry.tokens)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 7) {
                         Circle()
                             .fill(entry.color)
                             .frame(width: 7, height: 7)
@@ -179,23 +172,24 @@ public struct ModelShareCard: View {
 
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule(style: .continuous)
-                                .fill(AssistantTheme.Colors.subtleFill)
-                            Capsule(style: .continuous)
+                            Rectangle()
+                                .fill(AssistantTheme.Colors.storageTrack(colorScheme))
+                            Rectangle()
                                 .fill(entry.color.opacity(isHovered || isFiltered ? 1.0 : 0.85))
                                 .frame(width: max(2, geo.size.width * CGFloat(max(0, min(1, entry.pct)))))
                         }
+                        .clipShape(Capsule(style: .continuous))
                     }
-                    .frame(height: 5)
+                    .frame(height: 2)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(
                             isFiltered
-                                ? entry.color.opacity(0.12)
-                                : (isHovered ? AssistantTheme.Colors.subtleFill : Color.clear)
+                                ? entry.color.opacity(0.10)
+                                : (isHovered ? AssistantTheme.Colors.rowHoverFill(colorScheme) : Color.clear)
                         )
                 )
                 .contentShape(Rectangle())
@@ -220,7 +214,7 @@ public struct ModelShareCard: View {
         let dy = point.y - cy
         let dist = hypot(dx, dy)
         let outerR = min(size.width, size.height) / 2
-        let innerR = outerR * 0.62
+        let innerR = outerR * 0.65
         guard dist >= innerR && dist <= outerR else { return nil }
 
         // Swift Charts SectorMark starts at 12 o'clock (-pi/2) and proceeds clockwise

@@ -9,8 +9,6 @@ public struct PopoverHUDView: View {
     @State private var spinDegrees: Double = 0.0
     @State private var isHoveringRefresh: Bool = false
     @State private var isHoveringQuit: Bool = false
-    @State private var isHoveringViewUsage: Bool = false
-    @State private var isHoveringMacCleaner: Bool = false
 
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -18,10 +16,11 @@ public struct PopoverHUDView: View {
         return formatter
     }()
 
-    private static let emerald = Color(red: 0.20, green: 0.85, blue: 0.48)
-    private static let claudeAccent = Color(red: 0.68, green: 0.42, blue: 0.98)
-    private static let agyAccent = Color(red: 0.22, green: 0.60, blue: 1.00)
-    private static let kiroAccent = Color(red: 0.98, green: 0.54, blue: 0.16)
+    private var activeGreen: Color {
+        colorScheme == .dark
+            ? Color(red: 0.28, green: 0.90, blue: 0.54)
+            : Color(red: 0.08, green: 0.52, blue: 0.26)
+    }
 
     public init(
         store: TelemetryStore,
@@ -42,12 +41,12 @@ public struct PopoverHUDView: View {
                 Button(action: onOpenAssistant) {
                     HStack(spacing: 7) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundColor(.primary.opacity(0.78))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.primary.opacity(0.84))
 
                         Text("Assistant")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.primary.opacity(0.94))
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(.primary)
                     }
                 }
                 .buttonStyle(PlainButtonStyle())
@@ -65,7 +64,7 @@ public struct PopoverHUDView: View {
                 }) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(store.isRefreshing ? .primary : .secondary.opacity(isHoveringRefresh ? 0.95 : 0.80))
+                        .foregroundStyle((store.isRefreshing || isHoveringRefresh) ? Color.primary : AssistantTheme.Colors.popoverSecondaryText(colorScheme))
                         .rotationEffect(.degrees(spinDegrees))
                         .frame(width: 24, height: 24)
                         .background(
@@ -91,7 +90,7 @@ public struct PopoverHUDView: View {
             .padding(.bottom, 1)
 
             // 1. Claude Code Card
-            LiquidGlassCard(isActive: store.telemetry.claude.process.isRunning, accentColor: Self.claudeAccent) {
+            LiquidGlassCard(isActive: store.telemetry.claude.process.isRunning) {
                 VStack(spacing: 7.5) {
                     cardHeader(
                         title: "Claude Code",
@@ -121,21 +120,19 @@ public struct PopoverHUDView: View {
                     if let credits = store.telemetry.claude.remainingDollars {
                         HStack(spacing: 4) {
                             Image(systemName: "dollarsign.circle")
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundColor(.secondary.opacity(0.65))
-                            Text(String(format: "$%.2f credits remaining", credits))
                                 .font(.system(size: 10, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundColor(.secondary.opacity(0.80))
+                            Text(String(format: "$%.2f credits remaining", credits))
+                                .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                             Spacer()
                         }
+                        .foregroundStyle(AssistantTheme.Colors.popoverTertiaryText(colorScheme))
                         .padding(.top, 1)
                     }
                 }
             }
 
             // 2. Antigravity Card (Consistent ordering: 5-Hour above Weekly)
-            LiquidGlassCard(isActive: store.telemetry.agy.process.isRunning, accentColor: Self.agyAccent) {
+            LiquidGlassCard(isActive: store.telemetry.agy.process.isRunning) {
                 VStack(spacing: 7.5) {
                     cardHeader(
                         title: "Antigravity",
@@ -163,7 +160,7 @@ public struct PopoverHUDView: View {
             }
 
             // 3. Kiro CLI Card
-            LiquidGlassCard(isActive: store.telemetry.kiro.process.isRunning, accentColor: Self.kiroAccent) {
+            LiquidGlassCard(isActive: store.telemetry.kiro.process.isRunning) {
                 VStack(spacing: 7.5) {
                     cardHeader(
                         title: "Kiro CLI",
@@ -181,35 +178,17 @@ public struct PopoverHUDView: View {
                 }
             }
 
-            // Full-width View Usage & Mac Cleaner Action Buttons
-            actionRowButton(
-                title: "View Usage",
-                icon: "chart.bar.xaxis",
-                iconColor: Color(red: 0.28, green: 0.72, blue: 0.98),
-                gradientLeading: Color(red: 0.22, green: 0.60, blue: 1.00),
-                gradientTrailing: Color(red: 0.68, green: 0.42, blue: 0.98),
-                isHovering: $isHoveringViewUsage,
-                helpText: "Open Usage & Value Analytics in Assistant",
-                action: onViewUsage
-            )
-
-            actionRowButton(
-                title: "Mac Cleaner",
-                icon: "internaldrive",
-                iconColor: Color(red: 0.24, green: 0.78, blue: 0.62),
-                gradientLeading: Color(red: 0.14, green: 0.56, blue: 0.44),
-                gradientTrailing: Color(red: 0.22, green: 0.45, blue: 0.96),
-                isHovering: $isHoveringMacCleaner,
-                helpText: "Open Mac Cleaner in Assistant",
-                action: onOpenMacCleaner
+            // Grouped Navigation Actions Card
+            PopoverActionGroup(
+                onViewUsage: onViewUsage,
+                onOpenMacCleaner: onOpenMacCleaner
             )
 
             // Footer
             HStack {
                 Text("Checked · \(Self.timeFormatter.string(from: store.telemetry.lastUpdated))")
-                    .font(.system(size: 10.5))
-                    .monospacedDigit()
-                    .foregroundColor(.secondary.opacity(0.60))
+                    .font(.system(size: 10.5).monospacedDigit())
+                    .foregroundStyle(AssistantTheme.Colors.popoverTertiaryText(colorScheme))
 
                 Spacer()
 
@@ -217,7 +196,7 @@ public struct PopoverHUDView: View {
                     NSApplication.shared.terminate(nil)
                 }
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundColor(.secondary.opacity(isHoveringQuit ? 0.95 : 0.65))
+                .foregroundStyle(isHoveringQuit ? Color.primary : AssistantTheme.Colors.popoverTertiaryText(colorScheme))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2.5)
                 .background(
@@ -246,22 +225,22 @@ public struct PopoverHUDView: View {
 
         HStack(spacing: 4) {
             Circle()
-                .fill(isAnyActive ? Self.emerald : Color.secondary.opacity(0.45))
+                .fill(isAnyActive ? activeGreen : (colorScheme == .dark ? Color.white.opacity(0.38) : Color.black.opacity(0.30)))
                 .frame(width: 5, height: 5)
 
             Text(isAnyActive ? "\(count) Active" : "Idle")
                 .font(.system(size: 10, weight: isAnyActive ? .semibold : .medium))
-                .foregroundColor(isAnyActive ? Self.emerald : .secondary.opacity(0.70))
+                .foregroundStyle(isAnyActive ? activeGreen : AssistantTheme.Colors.popoverTertiaryText(colorScheme))
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 2.5)
         .background(
             Capsule()
-                .fill(isAnyActive ? Self.emerald.opacity(0.14) : Color.primary.opacity(0.06))
+                .fill(isAnyActive ? activeGreen.opacity(colorScheme == .dark ? 0.16 : 0.12) : Color.primary.opacity(0.06))
         )
         .overlay(
             Capsule()
-                .strokeBorder(isAnyActive ? Self.emerald.opacity(0.28) : Color.primary.opacity(0.10), lineWidth: 0.5)
+                .strokeBorder(isAnyActive ? activeGreen.opacity(colorScheme == .dark ? 0.30 : 0.24) : Color.primary.opacity(0.10), lineWidth: 0.5)
         )
     }
 
@@ -271,7 +250,7 @@ public struct PopoverHUDView: View {
             StatusDot(isRunning: isRunning)
             Text(title)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(.primary.opacity(0.94))
+                .foregroundStyle(.primary)
                 .layoutPriority(1)
             Spacer(minLength: 6)
             if let badgeText = badgeText {
@@ -282,12 +261,12 @@ public struct PopoverHUDView: View {
                         .font(.system(size: 9.5, weight: .medium))
                         .lineLimit(1)
                 }
-                .foregroundColor(.orange.opacity(0.95))
+                .foregroundStyle(StatusTone.warning.foreground(for: colorScheme))
                 .padding(.horizontal, 6.5)
                 .padding(.vertical, 2)
                 .background(
                     Capsule()
-                        .fill(Color.orange.opacity(0.14))
+                        .fill(Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.12))
                 )
                 .overlay(
                     Capsule()
@@ -296,72 +275,83 @@ public struct PopoverHUDView: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func actionRowButton(
-        title: String,
-        icon: String,
-        iconColor: Color,
-        gradientLeading: Color,
-        gradientTrailing: Color,
-        isHovering: Binding<Bool>,
-        helpText: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let hovered = isHovering.wrappedValue
-        let rowContent = HStack(spacing: 7) {
-            Image(systemName: icon)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundColor(iconColor)
+private struct PopoverActionGroup: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let onViewUsage: () -> Void
+    let onOpenMacCleaner: () -> Void
 
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.primary.opacity(0.94))
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
-            Spacer()
+        VStack(spacing: 0) {
+            PopoverActionRow(
+                title: "View Usage",
+                icon: "chart.bar.xaxis",
+                helpText: "Open Usage & Value Analytics in Assistant",
+                action: onViewUsage
+            )
 
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.secondary.opacity(hovered ? 0.95 : 0.60))
+            Divider()
+                .frame(height: 0.5)
+                .overlay(AssistantTheme.Colors.hairline(colorScheme))
+                .padding(.leading, 36)
+
+            PopoverActionRow(
+                title: "Mac Cleaner",
+                icon: "internaldrive",
+                helpText: "Open Mac Cleaner in Assistant",
+                action: onOpenMacCleaner
+            )
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8.5)
-        .frame(maxWidth: .infinity)
-        .contentShape(shape)
+        .background(shape.fill(AssistantTheme.Colors.popoverCardFill(colorScheme)))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(AssistantTheme.Colors.popoverCardBorder(colorScheme), lineWidth: 0.5))
+    }
+}
 
+private struct PopoverActionRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovering: Bool = false
+
+    let title: String
+    let icon: String
+    let helpText: String
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
-            if #available(macOS 26.0, *) {
-                rowContent
-                    .glassEffect(.regular.tint(iconColor.opacity(hovered ? 0.16 : 0.08)).interactive(), in: shape)
-                    .overlay(shape.strokeBorder(AssistantTheme.Colors.specularStroke(for: colorScheme), lineWidth: 0.5))
-            } else {
-                let fillOpacity: Double = colorScheme == .dark
-                    ? (hovered ? 0.105 : 0.065)
-                    : (hovered ? 0.82 : 0.62)
-                rowContent
-                    .background(
-                        ZStack {
-                            shape.fill(Color.white.opacity(fillOpacity))
-                            shape.fill(
-                                LinearGradient(
-                                    colors: [
-                                        gradientLeading.opacity(hovered ? 0.12 : 0.06),
-                                        gradientTrailing.opacity(hovered ? 0.08 : 0.03)
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                        }
-                    )
-                    .overlay(shape.strokeBorder(AssistantTheme.Colors.specularStroke(for: colorScheme), lineWidth: 0.75))
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.84))
+                    .frame(width: 18)
+
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isHovering ? AssistantTheme.Colors.popoverSecondaryText(colorScheme) : AssistantTheme.Colors.popoverTertiaryText(colorScheme))
             }
+            .padding(.horizontal, 12)
+            .frame(height: 35)
+            .frame(maxWidth: .infinity)
+            .background(
+                isHovering
+                    ? (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                    : Color.clear
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(PlainButtonStyle())
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.15)) {
-                isHovering.wrappedValue = hovering
+                isHovering = hovering
             }
         }
         .help(helpText)

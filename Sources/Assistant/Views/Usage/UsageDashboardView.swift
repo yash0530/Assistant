@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct UsageDashboardView: View {
     @ObservedObject public var viewModel: UsageViewModel
+    @State private var isCustomRangePopoverPresented = false
 
     public init(viewModel: UsageViewModel) {
         self.viewModel = viewModel
@@ -93,33 +94,37 @@ public struct UsageDashboardView: View {
 
     // MARK: - Filter Bar
 
+    private var periodBinding: Binding<UsagePeriodPreset> {
+        Binding(
+            get: { viewModel.period },
+            set: { newValue in
+                if newValue != viewModel.period {
+                    viewModel.setPeriod(newValue)
+                }
+            }
+        )
+    }
+
+    private var scopeBinding: Binding<UsageProviderScope> {
+        Binding(
+            get: { viewModel.scope },
+            set: { newValue in
+                if newValue != viewModel.scope {
+                    viewModel.setScope(newValue)
+                }
+            }
+        )
+    }
+
+    private var customButtonTitle: String {
+        guard viewModel.period == .custom else { return "Custom" }
+        let start = UsageViewModel.shortAxisDate(UsageViewModel.isoString(from: viewModel.customStartDate))
+        let end = UsageViewModel.shortAxisDate(UsageViewModel.isoString(from: viewModel.customEndDate))
+        return "\(start) – \(end)"
+    }
+
     private var filterBar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                StatusBadge(
-                    viewModel.indexStatsSummary,
-                    tone: viewModel.isLoading ? .info : .positive,
-                    systemImage: viewModel.isLoading ? "arrow.triangle.2.circlepath" : "internaldrive"
-                )
-
-                Spacer(minLength: 8)
-
-                Button {
-                    viewModel.isPricingSheetPresented = true
-                } label: {
-                    Label("Pricing & Plans", systemImage: "dollarsign.circle")
-                }
-                .assistantGlassButton(prominent: false)
-
-                Button {
-                    viewModel.load(forceRefresh: true)
-                } label: {
-                    Label(viewModel.isReindexing ? "Indexing…" : "Re-index", systemImage: "arrow.clockwise")
-                }
-                .assistantGlassButton(prominent: true)
-                .disabled(viewModel.isReindexing)
-            }
-
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 12) {
                     periodControls
@@ -127,7 +132,7 @@ public struct UsageDashboardView: View {
                     scopeControls
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     periodControls
                     scopeControls
                 }
@@ -137,143 +142,146 @@ public struct UsageDashboardView: View {
                 activeFilterChips
             }
         }
-        .glassCard(padding: 14)
     }
 
     private var periodControls: some View {
         HStack(spacing: 8) {
-            Text("PERIOD")
-                .font(AssistantTheme.Typography.sectionHeader)
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 2) {
+            Picker("Period", selection: periodBinding) {
                 ForEach(UsagePeriodPreset.selectableCases) { preset in
-                    let isSelected = viewModel.period == preset
-                    Button(preset.title) {
-                        viewModel.setPeriod(preset)
-                    }
-                    .buttonStyle(.plain)
-                    .font(AssistantTheme.Typography.caption.weight(isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background {
-                        if isSelected {
-                            Capsule(style: .continuous)
-                                .fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.18))
-                        }
-                    }
+                    Text(preset.shortTitle).tag(preset)
                 }
             }
-            .glassPill(horizontalPadding: 4, verticalPadding: 3)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
 
-            HStack(spacing: 4) {
-                DatePicker(
-                    "Start Date",
-                    selection: Binding(
-                        get: { viewModel.customStartDate },
-                        set: { viewModel.setCustomStart($0) }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.field)
-                .controlSize(.small)
-
-                Text("→")
-                    .font(AssistantTheme.Typography.caption)
-                    .foregroundStyle(.tertiary)
-
-                DatePicker(
-                    "End Date",
-                    selection: Binding(
-                        get: { viewModel.customEndDate },
-                        set: { viewModel.setCustomEnd($0) }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.field)
-                .controlSize(.small)
+            Button {
+                isCustomRangePopoverPresented.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 11, weight: .medium))
+                    Text(customButtonTitle)
+                        .font(AssistantTheme.Typography.caption.weight(viewModel.period == .custom ? .semibold : .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(viewModel.period == .custom ? .primary : .secondary)
+            }
+            .buttonStyle(.plain)
+            .glassPill(
+                tint: viewModel.period == .custom ? AssistantTheme.Colors.aiUsageAccent : nil,
+                interactive: true,
+                horizontalPadding: 10,
+                verticalPadding: 5
+            )
+            .popover(isPresented: $isCustomRangePopoverPresented, arrowEdge: .bottom) {
+                customRangePopover
             }
         }
     }
 
-    private var scopeControls: some View {
-        HStack(spacing: 8) {
-            Text("SCOPE")
-                .font(AssistantTheme.Typography.sectionHeader)
-                .foregroundStyle(.secondary)
+    private var customRangePopover: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Custom Date Range")
+                .font(AssistantTheme.Typography.cardTitle)
+                .foregroundStyle(.primary)
 
-            HStack(spacing: 2) {
-                ForEach(UsageProviderScope.allCases) { item in
-                    let isSelected = viewModel.scope == item
-                    Button {
-                        viewModel.setScope(item)
-                    } label: {
-                        HStack(spacing: 5) {
-                            if item != .all {
-                                Circle()
-                                    .fill(item.color)
-                                    .frame(width: 6, height: 6)
-                            }
-                            Text(item.title)
-                        }
-                        .font(AssistantTheme.Typography.caption.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? .primary : .secondary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background {
-                            if isSelected {
-                                Capsule(style: .continuous)
-                                    .fill(item.color.opacity(0.18))
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow {
+                    Text("Start")
+                        .font(AssistantTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                    DatePicker(
+                        "Start Date",
+                        selection: Binding(
+                            get: { viewModel.customStartDate },
+                            set: { viewModel.setCustomStart($0) }
+                        ),
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .controlSize(.small)
+                }
+
+                GridRow {
+                    Text("End")
+                        .font(AssistantTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                    DatePicker(
+                        "End Date",
+                        selection: Binding(
+                            get: { viewModel.customEndDate },
+                            set: { viewModel.setCustomEnd($0) }
+                        ),
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .controlSize(.small)
                 }
             }
-            .glassPill(horizontalPadding: 4, verticalPadding: 3)
         }
+        .padding(14)
+        .frame(minWidth: 210)
+    }
+
+    private var scopeControls: some View {
+        Picker("Scope", selection: scopeBinding) {
+            ForEach(UsageProviderScope.allCases) { item in
+                Text(item.shortTitle).tag(item)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
     }
 
     private var activeFilterChips: some View {
         HStack(spacing: 8) {
             if let day = viewModel.selectedDay {
-                HStack(spacing: 6) {
-                    Text("Filtered to \(day)")
-                        .font(AssistantTheme.Typography.caption.weight(.medium))
-                        .foregroundStyle(.primary)
-                    Button {
-                        viewModel.clearDayFilter()
-                    } label: {
+                Button {
+                    viewModel.clearDayFilter()
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(AssistantTheme.Colors.selectionGold)
+                            .frame(width: 6, height: 6)
+                        Text("Day: \(day)")
+                            .font(AssistantTheme.Typography.caption.weight(.medium))
+                            .foregroundStyle(.primary)
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.plain)
                 .glassPill(tint: AssistantTheme.Colors.selectionGold, interactive: true)
             }
 
             if let family = viewModel.familyFilter {
-                HStack(spacing: 6) {
-                    Text("Family: \(family)")
-                        .font(AssistantTheme.Typography.caption.weight(.medium))
-                        .foregroundStyle(.primary)
-                    Button {
-                        viewModel.clearFamilyFilter()
-                    } label: {
+                Button {
+                    viewModel.clearFamilyFilter()
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(AssistantTheme.Colors.aiUsageAccent)
+                            .frame(width: 6, height: 6)
+                        Text("Family: \(family)")
+                            .font(AssistantTheme.Typography.caption.weight(.medium))
+                            .foregroundStyle(.primary)
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.plain)
                 .glassPill(tint: AssistantTheme.Colors.aiUsageAccent, interactive: true)
             }
 
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 
@@ -286,14 +294,21 @@ public struct UsageDashboardView: View {
                 .foregroundStyle(.primary)
             Spacer()
         }
-        .glassCard(cornerRadius: AssistantTheme.Layout.innerRadius, padding: 12, tint: AssistantTheme.Colors.critical)
+        .surfaceCard(cornerRadius: AssistantTheme.Layout.innerRadius, padding: 12, tint: AssistantTheme.Colors.critical)
     }
 
     private var footerView: some View {
-        HStack {
+        HStack(spacing: 12) {
             Text("Reads local Claude Code, Antigravity, Gemini CLI, Kiro, and LM Studio telemetry only. Zero external network calls.")
-            Spacer()
-            Text("Cached output tokens are tracked separately and displayed whenever non-zero.")
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(viewModel.isLoading ? AssistantTheme.Colors.info : AssistantTheme.Colors.positive)
+                    .frame(width: 5, height: 5)
+                Text(viewModel.indexStatsSummary)
+                    .monospacedDigit()
+            }
         }
         .font(AssistantTheme.Typography.caption)
         .foregroundStyle(.tertiary)

@@ -1,6 +1,8 @@
 import SwiftUI
 
 public struct SubscriptionROICard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     public let rows: [UsageSubscriptionROIRow]
     public let activeWindowDays: Int
     public let onEditPlans: () -> Void
@@ -16,21 +18,20 @@ public struct SubscriptionROICard: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            GlassSectionHeader(
-                "Subscription vs. API Value",
-                subtitle: "Prorated to active provider spans within \(activeWindowDays)d window",
-                systemImage: "creditcard"
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader(
+                "Subscription ROI",
+                subtitle: "Prorated over \(activeWindowDays)d active window"
             ) {
-                Button("Edit plans", systemImage: "slider.horizontal.3", action: onEditPlans)
-                    .font(AssistantTheme.Typography.caption)
-                    .assistantGlassButton(prominent: false)
-                    .controlSize(.small)
+                Button("Edit Plans…", action: onEditPlans)
+                    .buttonStyle(.plain)
+                    .font(AssistantTheme.Typography.caption.weight(.medium))
+                    .foregroundStyle(AssistantTheme.Colors.aiUsageAccent)
             }
 
             if rows.isEmpty {
                 RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                    .fill(AssistantTheme.Colors.subtleFill)
+                    .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
                     .frame(height: 150)
                     .overlay {
                         Text("No subscription data in selected scope.")
@@ -38,14 +39,17 @@ public struct SubscriptionROICard: View {
                             .foregroundStyle(.secondary)
                     }
             } else {
-                VStack(spacing: 10) {
-                    ForEach(rows) { row in
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                        if idx > 0 {
+                            Divider().overlay(AssistantTheme.Colors.hairline(colorScheme))
+                        }
                         roiRowView(row)
                     }
                 }
             }
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     @ViewBuilder
@@ -58,17 +62,19 @@ public struct SubscriptionROICard: View {
         let netColor: Color = net > 0.005
             ? AssistantTheme.Colors.positive
             : (net < -0.005 ? AssistantTheme.Colors.critical : .secondary)
+        let accentColor = row.isCombined ? AssistantTheme.Colors.aiUsageAccent : row.color
 
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(row.color)
+                    .fill(accentColor)
                     .frame(width: 7, height: 7)
                 Text(row.label)
                     .font(AssistantTheme.Typography.body.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 if let mult {
                     StatusBadge(
@@ -85,17 +91,17 @@ public struct SubscriptionROICard: View {
                     .frame(minWidth: 70, alignment: .trailing)
             }
 
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 comparisonBar(
                     label: "Plan Cost",
                     ratio: subRatio,
-                    barColor: Color.secondary.opacity(0.45),
+                    barColor: Color.secondary.opacity(0.38),
                     amount: UsageFormatters.formatUSD(row.subProrated)
                 )
                 comparisonBar(
                     label: "API Value",
                     ratio: valRatio,
-                    barColor: row.color,
+                    barColor: accentColor,
                     amount: UsageFormatters.formatUSD(row.valueUSD)
                 )
             }
@@ -103,16 +109,16 @@ public struct SubscriptionROICard: View {
             Text(row.note)
                 .font(AssistantTheme.Typography.caption)
                 .foregroundStyle(.tertiary)
+                .lineLimit(1)
         }
-        .padding(11)
-        .background(
-            RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .fill(row.isCombined ? row.color.opacity(0.10) : AssistantTheme.Colors.subtleFill.opacity(0.6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .strokeBorder(row.isCombined ? row.color.opacity(0.28) : Color.clear, lineWidth: 1)
-        )
+        .padding(.vertical, 10)
+        .padding(.horizontal, row.isCombined ? 10 : 0)
+        .background {
+            if row.isCombined {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.05))
+            }
+        }
     }
 
     private func comparisonBar(label: String, ratio: CGFloat, barColor: Color, amount: String) -> some View {
@@ -125,18 +131,18 @@ public struct SubscriptionROICard: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(AssistantTheme.Colors.subtleFill)
+                        .fill(AssistantTheme.Colors.storageTrack(colorScheme))
                     Capsule(style: .continuous)
                         .fill(barColor)
                         .frame(width: max(ratio > 0 ? 3 : 0, geo.size.width * ratio))
                 }
             }
-            .frame(height: 6)
+            .frame(height: 5)
 
             Text(amount)
                 .font(AssistantTheme.Typography.monoCaption)
                 .foregroundStyle(.primary)
-                .frame(width: 66, alignment: .trailing)
+                .frame(width: 68, alignment: .trailing)
         }
     }
 }

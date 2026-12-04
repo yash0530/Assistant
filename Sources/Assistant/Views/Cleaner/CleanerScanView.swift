@@ -17,15 +17,6 @@ private enum SafetyFilter: String, CaseIterable, Identifiable {
         }
     }
 
-    var tint: Color? {
-        switch self {
-        case .all: nil
-        case .safe: AssistantTheme.Colors.positive
-        case .review: AssistantTheme.Colors.warning
-        case .locked: .secondary
-        }
-    }
-
     func matches(_ entry: FileEntry) -> Bool {
         switch self {
         case .all: true
@@ -55,6 +46,7 @@ private enum ScanSortOrder: String, CaseIterable, Identifiable {
 public struct CleanerScanView: View {
     private static let rowCap = 150
 
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var store: MacCleanerStore
     private let scanType: ScanType
 
@@ -115,13 +107,16 @@ public struct CleanerScanView: View {
                         trashBytes: store.trash?.size,
                         compact: true
                     )
-                    .glassCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 12)
+                    .surfaceCard(cornerRadius: AssistantTheme.Layout.tileRadius, padding: 12)
                 }
 
                 scanStateContent
             }
-            .padding(AssistantTheme.Layout.pagePadding)
+            .frame(maxWidth: AssistantTheme.Layout.maxContentWidth, alignment: .leading)
+            .padding(.horizontal, 26)
+            .padding(.vertical, 20)
             .padding(.bottom, selectedEntries.isEmpty ? 0 : 76)
+            .frame(maxWidth: .infinity)
         }
         .assistantScrollChrome()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -141,62 +136,34 @@ public struct CleanerScanView: View {
     private var headerSection: some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: scanType.symbolName)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
-                .frame(width: 42, height: 42)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.80))
+                .frame(width: 36, height: 36)
                 .background(
-                    AssistantTheme.Colors.macCleanerAccent.opacity(0.14),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    AssistantTheme.Colors.iconWellFill(colorScheme),
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
                 )
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(scanType.title)
-                        .font(AssistantTheme.Typography.pageTitle)
-                    if let result, result.status == .completed, summary?.status != .running {
-                        StatusBadge(
-                            result.totalSizeHuman,
-                            tone: result.totalSize > 0 ? .info : .positive
-                        )
-                    }
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(scanType.title)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.primary)
                 Text(scanType.summary)
-                    .font(AssistantTheme.Typography.body)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
 
             Spacer(minLength: 12)
 
-            if scanType == .largeFiles {
-                Picker("Minimum", selection: $store.largeFileThresholdMB) {
-                    ForEach(ScanType.largeFileThresholdsMB, id: \.self) { mb in
-                        Text(mb >= 1000 ? "\(mb / 1000) GB" : "\(mb) MB")
-                            .tag(mb)
-                    }
+            if let result, result.status == .completed, summary?.status != .running {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(result.totalSizeHuman)
+                        .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(result.totalSize > 0 ? .primary : .secondary)
+                    Text(result.fileCount == 0 ? "Clean" : MacCleanerFormat.plural(result.fileCount, "item"))
+                        .font(AssistantTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .pickerStyle(.menu)
-                .frame(width: 118)
-                .onChange(of: store.largeFileThresholdMB) { _, newValue in
-                    if summary != nil && summary?.status != .running {
-                        store.runScan(.largeFiles, thresholdMB: newValue)
-                    }
-                }
-            }
-
-            if summary?.status == .running {
-                Button {
-                    store.cancelScan(scanType)
-                } label: {
-                    Label("Cancel", systemImage: "xmark")
-                }
-                .assistantGlassButton(prominent: false)
-            } else {
-                Button {
-                    store.runScan(scanType)
-                } label: {
-                    Label(summary == nil ? "Scan Now" : "Rescan", systemImage: "arrow.clockwise")
-                }
-                .assistantGlassButton(prominent: true)
             }
         }
     }
@@ -230,9 +197,9 @@ public struct CleanerScanView: View {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(scanType.looksAt, id: \.self) { bullet in
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
+                        Image(systemName: "checkmark.circle")
                             .font(.system(size: 12))
-                            .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
+                            .foregroundStyle(.secondary)
                             .padding(.top, 2)
                         Text(bullet)
                             .font(AssistantTheme.Typography.body)
@@ -253,10 +220,11 @@ public struct CleanerScanView: View {
                 } label: {
                     Label("Start \(scanType.title) Scan", systemImage: "play.fill")
                 }
-                .assistantGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
             }
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private func runningCard(_ summary: ScanSummary) -> some View {
@@ -272,7 +240,7 @@ public struct CleanerScanView: View {
                         .font(AssistantTheme.Typography.monoCaption)
                         .foregroundStyle(.secondary)
                     if summary.fileCount > 0 {
-                        Text("• \(MacCleanerFormat.plural(summary.fileCount, "match")) (\(summary.totalSizeHuman))")
+                        Text("· \(MacCleanerFormat.plural(summary.fileCount, "match")) (\(summary.totalSizeHuman))")
                             .font(AssistantTheme.Typography.monoCaption)
                             .foregroundStyle(.secondary)
                     }
@@ -284,9 +252,10 @@ public struct CleanerScanView: View {
             Button("Cancel Scan") {
                 store.cancelScan(scanType)
             }
-            .assistantGlassButton(prominent: false)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard(tint: AssistantTheme.Colors.macCleanerAccent)
+        .surfaceCard()
     }
 
     private func failedCard(_ summary: ScanSummary) -> some View {
@@ -308,9 +277,10 @@ public struct CleanerScanView: View {
             Button("Try Again") {
                 store.runScan(scanType)
             }
-            .assistantGlassButton(prominent: true)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard(tint: AssistantTheme.Colors.critical)
+        .surfaceCard(tint: AssistantTheme.Colors.critical)
     }
 
     private var cancelledCard: some View {
@@ -332,9 +302,10 @@ public struct CleanerScanView: View {
             Button("Run Scan") {
                 store.runScan(scanType)
             }
-            .assistantGlassButton(prominent: true)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private var emptyCompletedCard: some View {
@@ -356,9 +327,10 @@ public struct CleanerScanView: View {
             Button("Scan Again") {
                 store.runScan(scanType)
             }
-            .assistantGlassButton(prominent: false)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
         }
-        .glassCard(tint: AssistantTheme.Colors.positive)
+        .surfaceCard(tint: AssistantTheme.Colors.positive)
     }
 
     // MARK: - Completed Results
@@ -377,10 +349,10 @@ public struct CleanerScanView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             // Guidance & truncation notice
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(systemName: "info.circle")
                     .font(.system(size: 12))
-                    .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
+                    .foregroundStyle(.secondary)
                 Text(scanType.guidance)
                     .font(AssistantTheme.Typography.caption)
                     .foregroundStyle(.secondary)
@@ -390,31 +362,18 @@ public struct CleanerScanView: View {
                 }
             }
 
-            // Filter pills + Quick select + Search + Sort
+            // Segmented filter + Quick select + Search + Sort
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    AssistantGlassContainer(spacing: 6) {
-                        HStack(spacing: 6) {
-                            ForEach(availableFilters) { filter in
-                                let count = allEntries.filter { filter.matches($0) }.count
-                                let active = safetyFilter == filter
-                                Button {
-                                    safetyFilter = filter
-                                } label: {
-                                    Text("\(filter.label) (\(count))")
-                                        .font(AssistantTheme.Typography.caption.weight(active ? .semibold : .medium))
-                                        .foregroundStyle(active ? .primary : .secondary)
-                                }
-                                .buttonStyle(.plain)
-                                .glassPill(
-                                    tint: active ? (filter.tint ?? AssistantTheme.Colors.macCleanerAccent) : nil,
-                                    interactive: true,
-                                    horizontalPadding: 11,
-                                    verticalPadding: 5
-                                )
-                            }
+                    Picker("Filter", selection: $safetyFilter) {
+                        ForEach(availableFilters) { filter in
+                            let count = allEntries.filter { filter.matches($0) }.count
+                            Text("\(filter.label) (\(count))").tag(filter)
                         }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
 
                     Spacer(minLength: 8)
 
@@ -423,26 +382,17 @@ public struct CleanerScanView: View {
                             store.selectAllSafe(for: scanType)
                         } label: {
                             Label("Select Safe (\(safeCount))", systemImage: "checkmark.circle")
-                                .font(AssistantTheme.Typography.caption.weight(.semibold))
-                                .foregroundStyle(AssistantTheme.Colors.positive)
                         }
-                        .buttonStyle(.plain)
-                        .glassPill(
-                            tint: AssistantTheme.Colors.positive,
-                            interactive: true,
-                            horizontalPadding: 10,
-                            verticalPadding: 5
-                        )
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
 
                     if !selectedEntries.isEmpty {
                         Button("Clear") {
                             store.clearSelection(for: scanType)
                         }
-                        .buttonStyle(.plain)
-                        .font(AssistantTheme.Typography.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .glassPill(interactive: true, horizontalPadding: 10, verticalPadding: 5)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                 }
 
@@ -465,7 +415,16 @@ public struct CleanerScanView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .glassPill(interactive: false, horizontalPadding: 12, verticalPadding: 6)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(AssistantTheme.Colors.cardBorder(colorScheme), lineWidth: 0.5)
+                    )
 
                     Picker("Sort", selection: $sortOrder) {
                         ForEach(ScanSortOrder.allCases) { order in
@@ -473,6 +432,7 @@ public struct CleanerScanView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
                     .frame(width: 220)
                 }
             }
@@ -482,7 +442,7 @@ public struct CleanerScanView: View {
                     .font(AssistantTheme.Typography.body)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassCard()
+                    .surfaceCard()
             } else {
                 ForEach(grouped, id: \.group) { section in
                     groupSectionCard(group: section.group, entries: section.entries)
@@ -519,7 +479,7 @@ public struct CleanerScanView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(
                         (allSelected || someSelected)
-                            ? AssistantTheme.Colors.macCleanerAccent
+                            ? Color.accentColor
                             : (removablePaths.isEmpty ? Color.secondary.opacity(0.35) : Color.secondary)
                     )
                 }
@@ -550,7 +510,7 @@ public struct CleanerScanView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(AssistantTheme.Colors.subtleFill, in: Capsule())
+                            .background(AssistantTheme.Colors.subtleControlFill(colorScheme), in: Capsule())
 
                         Spacer()
 
@@ -583,7 +543,9 @@ public struct CleanerScanView: View {
                         )
 
                         if index < visibleEntries.count - 1 || remaining > 0 {
-                            Divider().opacity(0.3)
+                            Divider()
+                                .opacity(0.3)
+                                .padding(.leading, 56)
                         }
                     }
 
@@ -595,7 +557,7 @@ public struct CleanerScanView: View {
                                 Spacer()
                                 Text("Show \(min(remaining, Self.rowCap)) more (\(remaining) remaining)")
                                     .font(AssistantTheme.Typography.caption.weight(.semibold))
-                                    .foregroundStyle(AssistantTheme.Colors.macCleanerAccent)
+                                    .foregroundStyle(Color.accentColor)
                                 Spacer()
                             }
                             .padding(.vertical, 10)
@@ -608,45 +570,45 @@ public struct CleanerScanView: View {
                 .padding(.bottom, 6)
             }
         }
-        .glassCard(padding: 0)
+        .surfaceCard(cornerRadius: AssistantTheme.Layout.cardRadius, padding: 0)
     }
 
     // MARK: - Floating Liquid Glass Action Bar
 
     private var floatingActionBar: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(MacCleanerFormat.plural(selectedEntries.count, "item")) selected")
-                    .font(AssistantTheme.Typography.cardTitle)
-                Text("Total \(MacCleanerFormat.formatDecimalBytes(selectedBytes))")
-                    .font(AssistantTheme.Typography.monoCaption)
-                    .foregroundStyle(.secondary)
-            }
+        AssistantGlassContainer(spacing: 10) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(MacCleanerFormat.plural(selectedEntries.count, "item")) selected")
+                        .font(AssistantTheme.Typography.cardTitle)
+                    Text("Total \(MacCleanerFormat.formatDecimalBytes(selectedBytes))")
+                        .font(AssistantTheme.Typography.monoCaption)
+                        .foregroundStyle(.secondary)
+                }
 
-            Spacer()
+                Spacer()
 
-            Button("Clear") {
-                store.clearSelection(for: scanType)
-            }
-            .assistantGlassButton(prominent: false)
+                Button("Clear") {
+                    store.clearSelection(for: scanType)
+                }
+                .assistantGlassButton(prominent: false)
 
-            Button {
-                store.requestMoveToTrash(type: scanType, entries: selectedEntries)
-            } label: {
-                Label(
-                    "Move \(MacCleanerFormat.plural(selectedEntries.count, "item")) (\(MacCleanerFormat.formatDecimalBytes(selectedBytes))) to Trash",
-                    systemImage: "trash"
-                )
+                Button {
+                    store.requestMoveToTrash(type: scanType, entries: selectedEntries)
+                } label: {
+                    Label(
+                        "Move \(MacCleanerFormat.plural(selectedEntries.count, "item")) (\(MacCleanerFormat.formatDecimalBytes(selectedBytes))) to Trash",
+                        systemImage: "trash"
+                    )
+                }
+                .assistantGlassButton(prominent: true)
             }
-            .assistantGlassButton(prominent: true)
+            .floatingGlassSurface(cornerRadius: 18, padding: 14)
         }
-        .glassCard(
-            cornerRadius: 20,
-            padding: 14,
-            tint: AssistantTheme.Colors.macCleanerAccent
-        )
-        .padding(.horizontal, AssistantTheme.Layout.pagePadding)
+        .frame(maxWidth: AssistantTheme.Layout.maxContentWidth)
+        .padding(.horizontal, 26)
         .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Filtering, Sorting & Grouping
@@ -710,6 +672,8 @@ public struct CleanerScanView: View {
 // MARK: - File Entry Row
 
 private struct FileEntryRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let entry: FileEntry
     let homePath: String
     let isSelected: Bool
@@ -734,6 +698,16 @@ private struct FileEntryRow: View {
         }
     }
 
+    private var rowBackground: Color {
+        if isSelected {
+            return Color.accentColor.opacity(colorScheme == .dark ? 0.14 : 0.08)
+        }
+        if isHovered {
+            return AssistantTheme.Colors.rowHoverFill(colorScheme)
+        }
+        return Color.clear
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(
@@ -744,14 +718,14 @@ private struct FileEntryRow: View {
             .font(.system(size: entry.removable ? 15 : 12))
             .foregroundStyle(
                 entry.removable
-                    ? (isSelected ? AssistantTheme.Colors.macCleanerAccent : Color.secondary.opacity(0.6))
+                    ? (isSelected ? Color.accentColor : Color.secondary.opacity(0.6))
                     : Color.secondary.opacity(0.5)
             )
             .frame(width: 20)
 
             Image(systemName: entry.isDir ? "folder.fill" : "doc.fill")
                 .font(.system(size: 13))
-                .foregroundStyle(entry.isDir ? AssistantTheme.Colors.macCleanerAccent.opacity(0.85) : .secondary)
+                .foregroundStyle(.secondary)
                 .frame(width: 18)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -782,7 +756,7 @@ private struct FileEntryRow: View {
                         .truncationMode(.middle)
 
                     if let note = entry.note, !note.isEmpty {
-                        Text("• \(note)")
+                        Text("· \(note)")
                             .font(AssistantTheme.Typography.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -822,11 +796,7 @@ private struct FileEntryRow: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .fill(
-                    isSelected
-                        ? AssistantTheme.Colors.macCleanerAccent.opacity(0.10)
-                        : (isHovered ? AssistantTheme.Colors.subtleFill : Color.clear)
-                )
+                .fill(rowBackground)
         )
         .contentShape(Rectangle())
         .onHover { hovering in

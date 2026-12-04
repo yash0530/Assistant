@@ -657,6 +657,20 @@ public final class MacCleanerStore: ObservableObject {
         tasks.setSpaceTask(task)
     }
 
+    public var activeSpacePath: String {
+        spaceListing?.path ?? (currentSpacePath.isEmpty ? homePath : currentSpacePath)
+    }
+
+    public var canGoUpInSpaceExplorer: Bool {
+        spaceBreadcrumbs(for: activeSpacePath).count > 1
+    }
+
+    public func navigateUpInSpaceExplorer() {
+        let crumbs = spaceBreadcrumbs(for: activeSpacePath)
+        guard crumbs.count > 1 else { return }
+        navigateSpace(to: crumbs[crumbs.count - 2].path)
+    }
+
     public func spaceBreadcrumbs(for path: String) -> [(name: String, path: String)] {
         let standardizedHome = URL(fileURLWithPath: homePath).standardizedFileURL.path
         let target = path.isEmpty ? standardizedHome : URL(fileURLWithPath: path).standardizedFileURL.path

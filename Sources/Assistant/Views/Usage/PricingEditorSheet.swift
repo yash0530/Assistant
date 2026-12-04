@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct PricingEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @ObservedObject public var viewModel: UsageViewModel
 
@@ -38,27 +39,24 @@ public struct PricingEditorSheet: View {
     }()
 
     public var body: some View {
-        ZStack {
-            AssistantCanvasBackground(accent: AssistantTheme.Colors.aiUsageAccent)
+        VStack(spacing: 0) {
+            header
+            Divider().overlay(AssistantTheme.Colors.hairline(colorScheme))
 
-            VStack(spacing: 0) {
-                header
-                Divider().overlay(AssistantTheme.Colors.hairline)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        presetsSection
-                        subscriptionsSection
-                        ratesSection
-                    }
-                    .padding(20)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    presetsSection
+                    subscriptionsSection
+                    ratesSection
                 }
-                .assistantScrollChrome()
-
-                Divider().overlay(AssistantTheme.Colors.hairline)
-                footer
+                .padding(20)
             }
+            .assistantScrollChrome()
+
+            Divider().overlay(AssistantTheme.Colors.hairline(colorScheme))
+            footer
         }
+        .background(Color(nsColor: .windowBackgroundColor))
         .frame(width: 680, height: 680)
         .onDisappear {
             resetTask?.cancel()
@@ -66,31 +64,21 @@ public struct PricingEditorSheet: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Subscriptions & API Rates")
-                    .font(AssistantTheme.Typography.pageTitle)
-                Text("Customize your monthly plans and per-1M USD token rates")
-                    .font(AssistantTheme.Typography.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            .assistantGlassButton(prominent: false)
-            .keyboardShortcut(.cancelAction)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Subscriptions & API Rates")
+                .font(AssistantTheme.Typography.pageTitle)
+            Text("Customize your monthly plans and per-1M USD token rates")
+                .font(AssistantTheme.Typography.caption)
+                .foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
     }
 
     private var presetsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            GlassSectionHeader("Quick Plan Presets", systemImage: "sparkles")
+            CardHeader("Quick Plan Presets")
 
             HStack(spacing: 10) {
                 ForEach(UsagePricingPreset.allPresets) { preset in
@@ -111,23 +99,28 @@ public struct PricingEditorSheet: View {
                         .padding(.vertical, 9)
                         .background(
                             RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                                .fill(isSelected ? AssistantTheme.Colors.aiUsageAccent.opacity(0.16) : AssistantTheme.Colors.subtleFill.opacity(0.65))
+                                .fill(isSelected
+                                      ? AssistantTheme.Colors.aiUsageAccent.opacity(0.14)
+                                      : AssistantTheme.Colors.subtleControlFill(colorScheme))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                                .strokeBorder(isSelected ? AssistantTheme.Colors.aiUsageAccent.opacity(0.7) : Color.clear, lineWidth: 1.25)
+                                .strokeBorder(
+                                    isSelected ? AssistantTheme.Colors.aiUsageAccent.opacity(0.65) : Color.clear,
+                                    lineWidth: 1
+                                )
                         )
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private var subscriptionsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            GlassSectionHeader("Monthly Subscriptions ($ USD / mo)", systemImage: "creditcard")
+            CardHeader("Monthly Subscriptions ($ USD / mo)")
 
             LazyVGrid(
                 columns: [
@@ -158,7 +151,8 @@ public struct PricingEditorSheet: View {
                     )
                 )
                 numberField(
-                    title: "Kiro Credit Rate ($/cr · $0.04 add-on / $0.02 plan)",
+                    title: "Kiro Credit Rate ($/cr)",
+                    caption: "$0.04 add-on · $0.02 plan",
                     value: nonNegativeBinding(
                         get: { draft.kiroCreditRateUSD },
                         set: { draft.kiroCreditRateUSD = $0 }
@@ -166,66 +160,97 @@ public struct PricingEditorSheet: View {
                 )
             }
         }
-        .glassCard()
+        .surfaceCard()
     }
 
     private var ratesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            GlassSectionHeader("Model API Rates ($ per 1M tokens)", systemImage: "cpu")
+        VStack(alignment: .leading, spacing: 10) {
+            CardHeader("Model API Rates", subtitle: "Per 1M tokens in USD")
 
-            VStack(spacing: 10) {
-                ForEach(orderedRateItems, id: \.key) { item in
-                    rateCard(key: item.key, label: item.label)
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text("Model")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Input")
+                        .frame(width: 72, alignment: .trailing)
+                    Text("Cache Hit")
+                        .frame(width: 72, alignment: .trailing)
+                    Text("Cache Write")
+                        .frame(width: 76, alignment: .trailing)
+                    Text("Output")
+                        .frame(width: 72, alignment: .trailing)
+                }
+                .font(AssistantTheme.Typography.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(AssistantTheme.Colors.subtleControlFill(colorScheme).opacity(0.6))
+
+                Divider().overlay(AssistantTheme.Colors.hairline(colorScheme))
+
+                ForEach(Array(orderedRateItems.enumerated()), id: \.element.key) { idx, item in
+                    rateRow(key: item.key, label: item.label)
+                    if idx < orderedRateItems.count - 1 {
+                        Divider().overlay(AssistantTheme.Colors.hairline(colorScheme))
+                    }
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: AssistantTheme.Layout.cardRadius, style: .continuous))
+            .surfaceCard(padding: 0)
         }
-        .glassCard()
     }
 
     @ViewBuilder
-    private func rateCard(key: String, label: String) -> some View {
+    private func rateRow(key: String, label: String) -> some View {
         let rate = draft.rates[key] ?? ModelPricing(inputPerMillion: 0, cacheReadPerMillion: 0, cacheWritePerMillion: 0, outputPerMillion: 0)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(label)
-                    .font(AssistantTheme.Typography.body.weight(.semibold))
+                    .font(AssistantTheme.Typography.body.weight(.medium))
                     .foregroundStyle(.primary)
-                Spacer()
+                    .lineLimit(1)
                 if key.hasPrefix("claude-") {
                     let eff1h = ((rate.cacheWritePerMillion * 1.6) * 10_000.0).rounded() / 10_000.0
                     Text("1h write: $\(String(format: "%.2f", rate.cacheWrite1hPerMillion ?? eff1h))/M")
-                        .font(AssistantTheme.Typography.monoCaption)
+                        .font(.system(size: 10.5, weight: .regular, design: .monospaced))
                         .foregroundStyle(.tertiary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: 10) {
-                numberField(
-                    title: "Input",
-                    value: rateFieldBinding(key: key) { $0.inputPerMillion } set: { $0.inputPerMillion = $1 }
-                )
-                numberField(
-                    title: "Cache Hit",
-                    value: rateFieldBinding(key: key) { $0.cacheReadPerMillion } set: { $0.cacheReadPerMillion = $1 }
-                )
-                numberField(
-                    title: "Cache Write",
-                    value: rateFieldBinding(key: key) { $0.cacheWritePerMillion } set: { $0.cacheWritePerMillion = $1 }
-                )
-                numberField(
-                    title: "Output",
-                    value: rateFieldBinding(key: key) { $0.outputPerMillion } set: { $0.outputPerMillion = $1 }
-                )
-            }
+            rateTextField(
+                value: rateFieldBinding(key: key) { $0.inputPerMillion } set: { $0.inputPerMillion = $1 }
+            )
+            .frame(width: 72)
+
+            rateTextField(
+                value: rateFieldBinding(key: key) { $0.cacheReadPerMillion } set: { $0.cacheReadPerMillion = $1 }
+            )
+            .frame(width: 72)
+
+            rateTextField(
+                value: rateFieldBinding(key: key) { $0.cacheWritePerMillion } set: { $0.cacheWritePerMillion = $1 }
+            )
+            .frame(width: 76)
+
+            rateTextField(
+                value: rateFieldBinding(key: key) { $0.outputPerMillion } set: { $0.outputPerMillion = $1 }
+            )
+            .frame(width: 72)
         }
-        .padding(11)
-        .background(
-            RoundedRectangle(cornerRadius: AssistantTheme.Layout.innerRadius, style: .continuous)
-                .fill(AssistantTheme.Colors.subtleFill.opacity(0.6))
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
-    private func numberField(title: String, value: Binding<Double>) -> some View {
+    private func rateTextField(value: Binding<Double>) -> some View {
+        TextField("", value: value, formatter: Self.decimalFormatter)
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.trailing)
+            .font(AssistantTheme.Typography.monoValue)
+            .controlSize(.small)
+    }
+
+    private func numberField(title: String, caption: String? = nil, value: Binding<Double>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(AssistantTheme.Typography.caption)
@@ -234,12 +259,18 @@ public struct PricingEditorSheet: View {
             TextField("", value: value, formatter: Self.decimalFormatter)
                 .textFieldStyle(.roundedBorder)
                 .font(AssistantTheme.Typography.monoValue)
+            if let caption {
+                Text(caption)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button(resetArmed ? "Confirm Reset?" : "Reset Defaults") {
                 if !resetArmed {
                     armReset()
@@ -258,6 +289,13 @@ public struct PricingEditorSheet: View {
                     .font(AssistantTheme.Typography.caption.weight(.medium))
                     .foregroundStyle(statusIsError ? AssistantTheme.Colors.critical : AssistantTheme.Colors.positive)
             }
+
+            Button("Cancel") {
+                dismiss()
+            }
+            .assistantGlassButton(prominent: false)
+            .keyboardShortcut(.cancelAction)
+            .disabled(isSaving)
 
             Button {
                 performSave()

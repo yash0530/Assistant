@@ -54,16 +54,16 @@ public final class MainWindowController: NSObject, NSWindowDelegate {
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840),
+            contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        win.title = "Assistant"
         win.titleVisibility = .visible
         win.toolbarStyle = .unified
+        win.titlebarSeparatorStyle = .automatic
         win.isReleasedWhenClosed = false
-        win.minSize = NSSize(width: 980, height: 660)
+        win.minSize = NSSize(width: 940, height: 640)
         win.delegate = self
 
         let rootView = AssistantRootView(
@@ -74,9 +74,9 @@ public final class MainWindowController: NSObject, NSWindowDelegate {
         let hostingController = NSHostingController(rootView: rootView)
         hostingController.sizingOptions = []
         win.contentViewController = hostingController
-        win.setContentSize(NSSize(width: 1320, height: 840))
+        win.setContentSize(NSSize(width: 1200, height: 780))
         win.center()
-        win.setFrameAutosaveName("AssistantMainWindowV3")
+        win.setFrameAutosaveName("AssistantMainWindowV4")
 
         self.window = win
         return win
