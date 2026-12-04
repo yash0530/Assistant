@@ -64,16 +64,25 @@ public struct UsageTrajectoryCard: View {
     private var axisBucketKeys: [String] {
         guard !buckets.isEmpty else { return [] }
         let n = buckets.count
-        let step = max(1, Int(ceil(Double(n) / 8.0)))
+        let step = max(1, Int(ceil(Double(n) / 7.0)))
+        let startIdx = n >= 8 ? 1 : 0
         var keys: [String] = []
-        for idx in stride(from: 0, to: n, by: step) {
+        for idx in stride(from: startIdx, to: n, by: step) {
             keys.append(buckets[idx].key)
         }
-        let lastRegular = ((n - 1) / step) * step
-        if n > 1 && (n - 1 - lastRegular) >= max(1, step / 2) {
+        let lastRegular = startIdx + ((n - 1 - startIdx) / step) * step
+        if n > 1 && (n - 1 - lastRegular) >= max(2, step / 2) {
             keys.append(buckets[n - 1].key)
         }
         return keys
+    }
+
+    private func compactLegendLabel(_ label: String) -> String {
+        switch label {
+        case "Claude Code": return "Claude"
+        case "Kiro CLI": return "Kiro"
+        default: return label
+        }
     }
 
     private var labelByKey: [String: String] {
@@ -117,17 +126,17 @@ public struct UsageTrajectoryCard: View {
 
             if !series.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 11) {
                         ForEach(series) { item in
-                            HStack(spacing: 5) {
+                            HStack(spacing: 4) {
                                 Circle()
                                     .fill(item.color)
-                                    .frame(width: 7, height: 7)
-                                Text(item.label)
+                                    .frame(width: 6.5, height: 6.5)
+                                Text(compactLegendLabel(item.label))
                                     .font(AssistantTheme.Typography.caption)
                                     .foregroundStyle(.secondary)
                                 Text(UsageFormatters.formatChartValue(item.totalValue, isMoney: isMoney))
-                                    .font(AssistantTheme.Typography.monoValue)
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced).monospacedDigit())
                                     .foregroundStyle(.primary)
                             }
                         }
@@ -209,6 +218,7 @@ public struct UsageTrajectoryCard: View {
                         Text(lbl)
                             .font(AssistantTheme.Typography.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize()
                     }
                 }
             }

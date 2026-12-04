@@ -34,7 +34,7 @@ public struct UsageKPIStripView: View {
         let outSub = "\(UsageFormatters.formatMillions(m.outputTokens)) out\(thinkPart)\(cachedOutPart)"
 
         let cacheBadge: (String, StatusTone)? = m.promptDenom > 0
-            ? ("\(UsageFormatters.formatPercent(m.cacheHitRate)) hit", .positive)
+            ? (UsageFormatters.formatPercent(m.cacheHitRate), .positive)
             : nil
         let cacheSub = "Saved \(UsageFormatters.formatUSD(m.cacheSavingsUSD))"
 
@@ -82,7 +82,7 @@ public struct UsageKPIStripView: View {
                 badge: cacheBadge
             ),
             KPIItem(
-                title: "Extracted API Value",
+                title: "API Value",
                 value: UsageFormatters.formatUSD(m.valueUSD),
                 numericValue: m.valueUSD,
                 subtitle: apiSub,

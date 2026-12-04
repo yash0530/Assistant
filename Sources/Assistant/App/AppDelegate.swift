@@ -7,7 +7,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover!
     private let store = TelemetryStore()
     private let macCleanerServer = MacCleanerServer()
-    private lazy var mainWindowController = MainWindowController(macCleanerServer: macCleanerServer)
+    private lazy var mainWindowController = MainWindowController(
+        telemetryStore: store,
+        macCleanerServer: macCleanerServer
+    )
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         // Menu bar accessory by default; elevates to .regular when desktop window is open

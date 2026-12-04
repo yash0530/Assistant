@@ -24,6 +24,7 @@ public final class AssistantNavigationState: ObservableObject {
 public struct AssistantRootView: View {
     @ObservedObject public var navState: AssistantNavigationState
     @ObservedObject public var usageViewModel: UsageViewModel
+    @ObservedObject public var telemetryStore: TelemetryStore
     @ObservedObject public var cleanerStore: MacCleanerStore
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -32,10 +33,12 @@ public struct AssistantRootView: View {
     public init(
         navState: AssistantNavigationState,
         usageViewModel: UsageViewModel,
+        telemetryStore: TelemetryStore,
         cleanerStore: MacCleanerStore
     ) {
         self.navState = navState
         self.usageViewModel = usageViewModel
+        self.telemetryStore = telemetryStore
         self.cleanerStore = cleanerStore
     }
 
@@ -75,7 +78,6 @@ public struct AssistantRootView: View {
             Section("AI Telemetry") {
                 NavigationLink(value: AssistantRoute.usage) {
                     Label("Usage & ROI", systemImage: "chart.bar.xaxis")
-                        .badge(usageBadgeText)
                 }
             }
 
@@ -115,11 +117,6 @@ public struct AssistantRootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             sidebarFooter
         }
-    }
-
-    private var usageBadgeText: String? {
-        guard usageViewModel.report != nil else { return nil }
-        return UsageFormatters.formatUSD(usageViewModel.kpis.metrics.valueUSD)
     }
 
     @ViewBuilder
@@ -238,7 +235,7 @@ public struct AssistantRootView: View {
 
             switch navState.selectedRoute {
             case .usage:
-                UsageDashboardView(viewModel: usageViewModel)
+                UsageDashboardView(viewModel: usageViewModel, telemetryStore: telemetryStore)
             case .cleanerOverview:
                 CleanerOverviewView(store: cleanerStore) { scanType in
                     navState.selectedRoute = .cleanerScan(scanType)

@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 public final class MainWindowController: NSObject, NSWindowDelegate {
+    private let telemetryStore: TelemetryStore
     private let macCleanerServer: MacCleanerServer
     public let navState = AssistantNavigationState(initialRoute: .usage)
     public let usageViewModel = UsageViewModel()
@@ -10,7 +11,8 @@ public final class MainWindowController: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
 
-    public init(macCleanerServer: MacCleanerServer) {
+    public init(telemetryStore: TelemetryStore, macCleanerServer: MacCleanerServer) {
+        self.telemetryStore = telemetryStore
         self.macCleanerServer = macCleanerServer
         super.init()
     }
@@ -60,8 +62,9 @@ public final class MainWindowController: NSObject, NSWindowDelegate {
             defer: false
         )
         win.titleVisibility = .visible
-        win.toolbarStyle = .unified
-        win.titlebarSeparatorStyle = .automatic
+        win.toolbarStyle = .unifiedCompact
+        win.titlebarSeparatorStyle = .none
+        win.titlebarAppearsTransparent = true
         win.isReleasedWhenClosed = false
         win.minSize = NSSize(width: 940, height: 640)
         win.delegate = self
@@ -69,6 +72,7 @@ public final class MainWindowController: NSObject, NSWindowDelegate {
         let rootView = AssistantRootView(
             navState: navState,
             usageViewModel: usageViewModel,
+            telemetryStore: telemetryStore,
             cleanerStore: cleanerStore
         )
         let hostingController = NSHostingController(rootView: rootView)

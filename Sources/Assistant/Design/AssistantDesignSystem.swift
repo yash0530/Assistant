@@ -87,19 +87,19 @@ public enum AssistantTheme {
         // Window Canvas (Layer 0)
         public static func canvasBackground(_ scheme: ColorScheme) -> Color {
             scheme == .dark
-                ? Color(nsColor: .windowBackgroundColor)
+                ? Color(red: 0.063, green: 0.071, blue: 0.086) // #101216 deep obsidian
                 : Color(nsColor: .underPageBackgroundColor)
         }
 
         // Quiet Content Card Surfaces (Layer 1 — ZERO .glassEffect)
         public static func cardFill(_ scheme: ColorScheme) -> Color {
             scheme == .dark
-                ? Color.white.opacity(0.048)
+                ? Color(red: 0.098, green: 0.110, blue: 0.137) // #191C23 lifted obsidian slate
                 : Color(nsColor: .controlBackgroundColor)
         }
 
         public static func cardBorder(_ scheme: ColorScheme) -> Color {
-            scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.08)
+            scheme == .dark ? Color.white.opacity(0.085) : Color.black.opacity(0.08)
         }
 
         public static func cardShadow(_ scheme: ColorScheme) -> Color {
@@ -108,15 +108,15 @@ public enum AssistantTheme {
 
         // Neutral Icon Wells, Row Hover, Inset Tracks
         public static func iconWellFill(_ scheme: ColorScheme) -> Color {
-            scheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+            scheme == .dark ? Color.white.opacity(0.065) : Color.black.opacity(0.045)
         }
 
         public static func rowHoverFill(_ scheme: ColorScheme) -> Color {
-            scheme == .dark ? Color.white.opacity(0.055) : Color.black.opacity(0.038)
+            scheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.038)
         }
 
         public static func subtleControlFill(_ scheme: ColorScheme) -> Color {
-            scheme == .dark ? Color.white.opacity(0.075) : Color.black.opacity(0.05)
+            scheme == .dark ? Color.white.opacity(0.065) : Color.black.opacity(0.05)
         }
 
         public static func hairline(_ scheme: ColorScheme) -> Color {
@@ -556,7 +556,9 @@ public struct StatusBadge: View {
             }
             Text(label)
                 .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                .lineLimit(1)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .foregroundStyle(tone.foreground(for: colorScheme))
         .padding(.horizontal, 7.5)
         .padding(.vertical, 2.5)
@@ -667,6 +669,10 @@ public struct AssistantWindowConfigurator: NSViewRepresentable {
         guard let window else { return }
         window.minSize = minSize
         window.tabbingMode = .disallowed
+        let effective = (window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+        window.backgroundColor = effective
+            ? NSColor(calibratedRed: 0.063, green: 0.071, blue: 0.086, alpha: 1.0)
+            : NSColor.underPageBackgroundColor
     }
 }
 

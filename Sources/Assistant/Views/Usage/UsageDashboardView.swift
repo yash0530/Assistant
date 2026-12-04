@@ -2,10 +2,12 @@ import SwiftUI
 
 public struct UsageDashboardView: View {
     @ObservedObject public var viewModel: UsageViewModel
+    @ObservedObject public var telemetryStore: TelemetryStore
     @State private var isCustomRangePopoverPresented = false
 
-    public init(viewModel: UsageViewModel) {
+    public init(viewModel: UsageViewModel, telemetryStore: TelemetryStore) {
         self.viewModel = viewModel
+        self.telemetryStore = telemetryStore
     }
 
     private let splitColumns = [
@@ -15,6 +17,8 @@ public struct UsageDashboardView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AssistantTheme.Layout.sectionSpacing) {
+                LiveQuotasStripView(store: telemetryStore)
+
                 filterBar
 
                 if let errorMessage = viewModel.errorMessage {
