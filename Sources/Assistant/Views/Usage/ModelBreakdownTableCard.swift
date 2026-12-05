@@ -72,11 +72,11 @@ public struct ModelBreakdownTableCard: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
                 .background(
                     AssistantTheme.Colors.subtleControlFill(colorScheme),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
             }
             .padding(16)

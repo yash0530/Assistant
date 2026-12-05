@@ -44,7 +44,7 @@ public struct ModelShareCard: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .controlSize(.small)
+                .controlSize(.regular)
                 .fixedSize()
             }
 

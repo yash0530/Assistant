@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct UsageDashboardView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject public var viewModel: UsageViewModel
     @ObservedObject public var telemetryStore: TelemetryStore
     @State private var isCustomRangePopoverPresented = false
@@ -157,7 +158,7 @@ public struct UsageDashboardView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(.regular)
             .fixedSize()
 
             Button {
@@ -165,20 +166,27 @@ public struct UsageDashboardView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "calendar")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                     Text(customButtonTitle)
-                        .font(AssistantTheme.Typography.caption.weight(viewModel.period == .custom ? .semibold : .medium))
+                        .font(.system(size: 12, weight: viewModel.period == .custom ? .semibold : .medium))
                         .lineLimit(1)
                 }
                 .foregroundStyle(viewModel.period == .custom ? .primary : .secondary)
+                .padding(.horizontal, 11)
+                .frame(height: 28)
+                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
-            .glassPill(
-                tint: viewModel.period == .custom ? AssistantTheme.Colors.aiUsageAccent : nil,
-                interactive: true,
-                horizontalPadding: 10,
-                verticalPadding: 5
-            )
+            .background {
+                let shape = Capsule(style: .continuous)
+                if viewModel.period == .custom {
+                    shape.fill(AssistantTheme.Colors.aiUsageAccent.opacity(0.20))
+                        .overlay(shape.strokeBorder(AssistantTheme.Colors.aiUsageAccent.opacity(0.45), lineWidth: 0.75))
+                } else {
+                    shape.fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
+                        .overlay(shape.strokeBorder(AssistantTheme.Colors.cardBorder(colorScheme), lineWidth: 0.5))
+                }
+            }
             .popover(isPresented: $isCustomRangePopoverPresented, arrowEdge: .bottom) {
                 customRangePopover
             }
@@ -206,7 +214,7 @@ public struct UsageDashboardView: View {
                     )
                     .labelsHidden()
                     .datePickerStyle(.compact)
-                    .controlSize(.small)
+                    .controlSize(.regular)
                 }
 
                 GridRow {
@@ -223,7 +231,7 @@ public struct UsageDashboardView: View {
                     )
                     .labelsHidden()
                     .datePickerStyle(.compact)
-                    .controlSize(.small)
+                    .controlSize(.regular)
                 }
             }
         }
@@ -239,7 +247,7 @@ public struct UsageDashboardView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .controlSize(.small)
+        .controlSize(.regular)
         .fixedSize()
     }
 

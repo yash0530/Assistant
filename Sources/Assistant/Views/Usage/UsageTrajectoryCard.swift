@@ -176,7 +176,7 @@ public struct UsageTrajectoryCard: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(.regular)
             .fixedSize()
 
             Picker("Breakdown", selection: $chartStack) {
@@ -186,7 +186,7 @@ public struct UsageTrajectoryCard: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(.regular)
             .fixedSize()
         }
     }

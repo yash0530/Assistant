@@ -373,6 +373,7 @@ public struct CleanerScanView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .controlSize(.regular)
                     .fixedSize()
 
                     Spacer(minLength: 8)
@@ -384,7 +385,7 @@ public struct CleanerScanView: View {
                             Label("Select Safe (\(safeCount))", systemImage: "checkmark.circle")
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .controlSize(.regular)
                     }
 
                     if !selectedEntries.isEmpty {
@@ -392,7 +393,7 @@ public struct CleanerScanView: View {
                             store.clearSelection(for: scanType)
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .controlSize(.regular)
                     }
                 }
 
@@ -416,7 +417,7 @@ public struct CleanerScanView: View {
                         }
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .frame(height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(AssistantTheme.Colors.subtleControlFill(colorScheme))
@@ -433,7 +434,8 @@ public struct CleanerScanView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 220)
+                    .controlSize(.regular)
+                    .frame(width: 230)
                 }
             }
 
