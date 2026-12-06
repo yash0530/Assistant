@@ -1,4 +1,4 @@
-.PHONY: setup icon build run app start open stop restart dump test clean
+.PHONY: setup icon build run app install start open stop restart dump test clean
 
 setup:
 	bash Scripts/setup_python.sh
@@ -14,6 +14,12 @@ run: build
 
 app:
 	bash Scripts/build_app.sh
+
+install: stop app
+	rm -rf /Applications/Assistant.app
+	ditto build/Assistant.app /Applications/Assistant.app
+	/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Assistant.app
+	@echo "✅ Installed /Applications/Assistant.app"
 
 start: app
 	open build/Assistant.app
